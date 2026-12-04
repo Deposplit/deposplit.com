@@ -231,6 +231,11 @@ phon.settings.regenerated = Told {0} of {1} contacts.
 phon.settings.regeneratedDrainFailed = Some relay traffic could not be collected first; it will arrive on a later poll.
 phon.settings.appearance = Appearance
 phon.settings.darkMode = Dark
+phon.settings.about = About Deposplit
+phon.settings.support = Support
+phon.settings.privacyPolicy = Privacy Policy
+phon.settings.termsOfService = Terms of Service
+phon.settings.imprint = Imprint
 phon.settings.dangerZone = Danger zone
 phon.settings.forgetHelp = Wipes this phony phone back to a clean slate: keys, contacts, secrets and every share it holds.
 

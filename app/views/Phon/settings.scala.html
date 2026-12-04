@@ -27,7 +27,8 @@
 @import value_objects.svo.RegenerateIdentityResult
 
 @*
-* The relay this phone talks to, who it currently is, and the two ways to stop being that.
+* The relay this phone talks to, who it currently is, the two ways to stop being that, and the four pages the apps
+* link to.
 *
 * No Premium section, unlike the mobile Settings screens: phon has no purchases port, so naming a
 * relay by hand is simply free here. Deleting the identity has no mobile counterpart either - it is
@@ -96,6 +97,25 @@
             <a class="btn btn-sm btn-outline-secondary @if(messages("locale") == "de"){disabled}"
                 href="@controllers.phon.routes.PhonyPhoneController.settings()?locale=de">Deutsch</a>
         </div>
+    </div>
+
+    @*
+    * The apps link the same four pages on www.deposplit.com, labelled with each page's own title. These go to the pages
+    * this server renders itself, so they open in the language phon is set to, as the apps' open in the phone's.
+    *@
+    <div class="list-group-item">
+        <div class="fw-semibold mb-1">@messages("phon.settings.about")</div>
+        <ul class="list-unstyled mb-0">
+            @for((label, page) <- Seq(
+                "phon.settings.support" -> "support",
+                "phon.settings.privacyPolicy" -> "legalese/pp",
+                "phon.settings.termsOfService" -> "legalese/tos",
+                "phon.settings.imprint" -> "legalese/imprint"
+            )) {
+                <li><a href="@controllers.gui.routes.MarkdownController.get(controllers.gui.MarkdownFilePath(page))"
+                    target="_blank" rel="noopener">@messages(label)</a></li>
+            }
+        </ul>
     </div>
 
     @* No mobile counterpart. Resetting a phony phone to a clean slate is what makes it worth having. *@

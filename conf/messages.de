@@ -231,6 +231,11 @@ phon.settings.regenerated = {0} von {1} Kontakten benachrichtigt.
 phon.settings.regeneratedDrainFailed = Ein Teil des Relaisverkehrs konnte vorher nicht abgeholt werden; er kommt bei einem späteren Abruf an.
 phon.settings.appearance = Darstellung
 phon.settings.darkMode = Dunkel
+phon.settings.about = Über Deposplit
+phon.settings.support = Support
+phon.settings.privacyPolicy = Datenschutzerklärung
+phon.settings.termsOfService = Nutzungsbedingungen
+phon.settings.imprint = Impressum
 phon.settings.dangerZone = Gefahrenzone
 phon.settings.forgetHelp = Setzt dieses Phony-Phone komplett zurück: Schlüssel, Kontakte, Geheimnisse und jeden verwahrten Anteil.
 

@@ -222,6 +222,33 @@ class PhonScreensSpec extends PlaySpec {
     }
   }
 
+  "The settings screen" should {
+
+    // The apps link four pages on www.deposplit.com, each labelled with the page's own title. phon links the same pages
+    // on this server, so following each link must land on a page titled as the link says, in either language.
+    "link the four pages the apps link to, each titled as its label says" in {
+      withPhone(registered = true) { app =>
+        val link = """<a href="([^"]+)"\s+target="_blank" rel="noopener">([^<]+)</a>""".r
+        for (language, labels) <- List(
+            "en" -> List("Support", "Privacy Policy", "Terms of Service", "Imprint"),
+            "de" -> List("Support", "Datenschutzerklärung", "Nutzungsbedingungen", "Impressum")
+          )
+        do
+          val settings = contentAsString(
+            route(app, FakeRequest(GET, "/phonyPhone/settings").withHeaders("Accept-Language" -> language)).get
+          )
+          val links = link.findAllMatchIn(settings).map(m => m.group(1) -> m.group(2).trim).toList
+          links.map(_._2) mustBe labels
+          for (href, label) <- links do
+            withClue(s"$language $href: ") {
+              val page = route(app, FakeRequest(GET, href).withHeaders("Accept-Language" -> language)).get
+              status(page) mustBe OK
+              contentAsString(page) must include(s"<title>$label")
+            }
+      }
+    }
+  }
+
   "A phone with no identity yet" should {
 
     "show the sign-in gate instead of any screen it is asked for" in {

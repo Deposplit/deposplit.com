@@ -336,6 +336,13 @@ Default relay (Premium, with the free per-contact override explained beside it),
 honest paragraph on what the platform's own device backup does and does not carry, notifications,
 and identity regeneration with its consequences stated before the confirmation rather than after it.
 
+Last comes **About Deposplit**, with four links to the website: support, the privacy policy, the
+terms of service and the imprint. Each label is the title of the page it opens, in either language,
+so the app and the site name each page alike. A page has one URL for both languages, and the
+browser asks for the phone's own. The privacy policy has to be reachable from inside the app, not
+only from the store listing. phon links the same four pages, served by its own server, so they open
+in the language phon is set to.
+
 **Notifications get a paragraph, not a switch** — the same shape as the backup entry above, and for
 the same reason: the platform owns the switch. What the screen owes is what the notice is for, that
 it names nobody, whether it is currently on, and a way back to the system page for somebody who
