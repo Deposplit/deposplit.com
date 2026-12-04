@@ -172,8 +172,13 @@ There is nothing to undo, which is the whole reason to write the rules now:
   Apple's privacy label ask about everything that leaves the device, not only about analytics —
   and public keys, ciphertext, the sealed label, *k*, *n* and `mime_type` all reach the
   relay, over a connection with an address at the other end. The truthful declaration is therefore
-  *collected, **not linked** to an identity, not shared, not used for tracking*, with nothing at
-  all under analytics, diagnostics or advertising. "No data collected" would be a binding
+  *collected, not shared, not used for tracking*, with nothing at all under analytics,
+  diagnostics or advertising. On Apple's label the data is also **linked**, although Squeng AG
+  keeps no record of whose key is whose. Apple counts anything that privacy law treats as personal
+  data as linked to the user. The privacy policy treats what the relay holds as personal data
+  under the GDPR, which keeps pseudonymous data personal. Apple's categories are *User ID* for the
+  public keys and *Other User Content* for the rest, both for app functionality only, and the iOS
+  app's `PrivacyInfo.xcprivacy` declares the same. "No data collected" would be a binding
   declaration that is false; the claim worth defending, and the one that actually distinguishes
   this product, is **no analytics, no diagnostics, no third-party sharing, no tracking**. Any
   change that would add a line to either form is a change to the product rather than an
