@@ -98,21 +98,24 @@ no counterpart to `adb reverse`, so the device reaches the relay over Wi-Fi, by 
 
 **Before you start.** The device needs a passcode, because Reconstruct asks for Face ID, Touch
 ID or the passcode, and neither biometric can be set up without one. It must be on the same
-Wi-Fi as the Mac. And it needs a team to be signed by. The app carries no entitlements, so a free
-Personal Team is enough; the differences are in the housekeeping:
+Wi-Fi as the Mac. And it needs a team to be signed by. The project carries Squeng AG's team,
+which signs for anyone whose Apple Account belongs to it. Anyone else uses a team of their own.
+The app carries no entitlements, so a free Personal Team is enough; the differences are in the
+housekeeping:
 
 | | Personal Team (any Apple Account) | Apple Developer Program team |
 |---|---|---|
-| Bundle ID | `com.deposplit.Deposplit` may already belong to another team. If Xcode says it is not available, append something of your own for local runs | Registered to the team on the first run, if it is not already |
+| Bundle ID | `com.deposplit.Deposplit` belongs to Squeng AG's team, so append something of your own for local runs | Squeng AG's team has it already. Any other team appends something of its own, as on the left |
 | Profile | Expires after 7 days; run from Xcode again to renew it | Lasts a year |
 | First launch | Refused until you trust the developer under *Settings → General → VPN & Device Management* | Runs straight away |
 
-1. **Choose the team.** Add the account under *Xcode → Settings → Apple Accounts*. In
-   `iOS/Deposplit.xcodeproj`, select the **Deposplit** target and pick the team under
-   *Signing & Capabilities*; *Automatically manage signing* is already on. This writes
-   `DEVELOPMENT_TEAM` into `project.pbxproj`, which is tracked and deliberately carries none —
-   like the scheme edit for `skipBiometric`, it is for running, not committing. So is a changed
-   bundle ID.
+1. **Choose the team.** Add the account under *Xcode → Settings → Apple Accounts*. A member of
+   Squeng AG's team needs nothing more: `project.pbxproj` carries `DEVELOPMENT_TEAM =
+   2R4VM7C354`, because a release is archived from a clean tree. Anyone else selects the
+   **Deposplit** target in `iOS/Deposplit.xcodeproj` and picks their own team under
+   *Signing & Capabilities*; *Automatically manage signing* is already on. That rewrites
+   `DEVELOPMENT_TEAM` and, like the scheme edit for `skipBiometric`, it is for running, not
+   committing. So is a changed bundle ID.
 2. **Pair the device.** Connect it by cable, unlock it, and tap *Trust* when it asks about the
    computer; on Apple silicon, also allow the accessory when macOS asks. Choose *Manage
    Devices…* from the run destination menu to open Device Hub, select the device, and click
@@ -131,8 +134,11 @@ Personal Team is enough; the differences are in the housekeeping:
    that allow, so it has to be off. `curl http://<the Mac's LAN IP>:9000/` on the Mac itself
    shows whether the firewall is still in the way: it gets an empty reply, or none at all, while
    `http://localhost:9000/` answers.
-5. **Run.** Choose the device as the run destination and press Run. With a Personal Team, the
-   first launch fails until you trust the developer as above; then press Run again.
+5. **Run.** Choose the device as the run destination and press Run. With a Program team, a device
+   the team has never seen is reported under *Signing & Capabilities* as not registered;
+   *Register Device* there adds it, using one of the team's 100 slots a year for that kind of
+   device. With a Personal Team, the first launch fails until you trust the developer as above;
+   then press Run again.
 6. **Point the app at the relay.** Register. *Settings → Default relay* sits behind Premium, so
    buy it on the paywall first: a run from Xcode uses the scheme's `Deposplit.storekit` on a
    device just as it does in the Simulator, so nothing is charged and no App Store Connect record
