@@ -51,6 +51,25 @@ class MarkdownControllerSpec extends PlaySpec with GuiceOneAppPerSuite {
       contentAsString(page) must include("The Problem")
     }
 
+    // The Markdown links its screenshots as /assets/…, which Laika renders relative to the page. Fetching every image
+    // the rendered page names proves both the rewrite and that no screenshot is missing in either language.
+    for ((language, title) <- Seq("en" -> "Instructions for Use", "de" -> "Gebrauchsanleitung")) {
+      s"serve the Instructions for Use in '$language' with every screenshot it shows" in {
+        val page = route(app, FakeRequest(GET, "/instructionsForUse").withHeaders(ACCEPT_LANGUAGE -> language)).get
+
+        status(page) mustBe OK
+        val html = contentAsString(page)
+        html must include(title)
+
+        val screenshots = """<img src="([^"]*instructions/[^"]*)"""".r.findAllMatchIn(html).map(_.group(1)).toList
+        screenshots must not be empty
+        all(screenshots) must include(s"images/instructions/$language/")
+        screenshots.foreach { src =>
+          status(route(app, FakeRequest(GET, "/" + src.stripPrefix("/"))).get) mustBe OK
+        }
+      }
+    }
+
     "answer Not Found for a page that exists in neither" in {
       val page = route(app, FakeRequest(GET, "/no-such-page")).get
 

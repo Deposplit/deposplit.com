@@ -461,3 +461,53 @@ Force-stop the app first for the checks that claim the app was never opened, and
   and nothing may be written — key storage is `WhenUnlockedThisDeviceOnly`, so a pass that tried
   would be signing with nothing. Only a device can answer this; the Simulator's Keychain does not
   behave like a locked phone's.
+
+## Screenshots for the Instructions for Use
+
+The website's `/instructionsForUse` shows real Android screenshots, eight per language, in
+`public/images/instructions/en/` and `public/images/instructions/de/` under the names the two
+Markdown pages link. `MarkdownControllerSpec` fetches every image the rendered page names, so a
+missing or misnamed file fails `sbt test`. Retake them whenever a screen they show changes.
+
+**The device.** Use an AVD of its own rather than the one you test on, because the scenario
+fills it with contacts and secrets. Before capturing:
+
+```bash
+adb shell wm size 720x1600 && adb shell wm density 280     # a Pixel 6a's layout, fewer pixels
+adb shell pm grant com.deposplit android.permission.POST_NOTIFICATIONS
+adb shell pm disable-user --user 0 com.android.vending      # its ongoing icon survives demo mode
+adb shell settings put global sysui_demo_allowed 1
+adb shell am broadcast -a com.android.systemui.demo -e command enter
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+adb exec-out screencap -p > 1-pseudonym.png                 # and so on, one per shot
+```
+
+Demo mode also takes `battery` and `network` commands for a full battery and full bars. Send
+them all again after every language switch, because SystemUI restarts and forgets them.
+
+**The language.** Switch the whole device with `adb shell cmd locale set-device-locale de-CH`
+(or `en-US`), then force-stop the app and start it again. Switching only the app's language
+with `set-app-locales` translates the strings but leaves the dates in English. A dated screen
+also needs the restart, because the app builds its date formatter once per process.
+
+**The scenario.** Alice is the emulator. Bob, Carol, Dave and Eve are phony phones beside a
+relay, as in [Three devices](#three-devices), with the emulator's default relay at
+`http://10.0.2.2:<relay port>`.
+- **Contacts.** Alice adds each holder with *Enter contact manually*, using the keys phon shows
+  under *My contact details*. Each holder adds Alice by *Type details*. Alice's public keys are
+  in `adb shell run-as com.deposplit cat shared_prefs/deposplit.xml`, in standard base64: swap
+  `+/` for `-_` and drop the `=`.
+- **The secret.** Alice splits *BitLocker* 2 of 4. That draws no *Are you sure?*, and once all
+  four have picked up, the card shows no health badge. Labels that read the same in both
+  languages, such as *BitLocker* for Alice's secret and *Bitcoin* for Bob's, let one scenario
+  serve both sets of shots.
+- **Recovery.** Three approvals rather than two make the result read *Integrity confirmed*.
+- **The holder's side.** For the *Requests* shot, Bob splits a secret between Alice and Carol
+  and asks for it back.
+
+**What to watch for.**
+- Take *My QR Code* while the default relay is unset, so the code does not advertise a local
+  address.
+- `FAKE_PREMIUM=true` is needed to set the relay. With `SKIP_BIOMETRIC=true`, *Reconstruct*
+  shows the secret without the unlock prompt.

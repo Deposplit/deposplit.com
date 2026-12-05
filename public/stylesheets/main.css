@@ -30,3 +30,13 @@ body {
 .brand-icon {
   border-radius: 7px;
 }
+
+/* Screenshots in the Instructions for Use: phone-sized, side by side wherever the width allows. */
+img[src*="images/instructions/"] {
+  width: 18rem;
+  max-width: 100%;
+  height: auto;
+  margin: 0 1rem 1rem 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1.5rem;
+}
