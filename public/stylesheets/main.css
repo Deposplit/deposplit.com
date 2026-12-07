@@ -40,3 +40,23 @@ img[src*="images/instructions/"] {
   border: 1px solid var(--bs-border-color);
   border-radius: 1.5rem;
 }
+
+/* Where a step shows Android and the iPhone side by side, the two columns shrink together. */
+table:has(img[src*="images/instructions/"]) {
+  table-layout: fixed;
+  width: 100%;
+  max-width: 38rem;
+  margin-bottom: 1rem;
+}
+
+table:has(img[src*="images/instructions/"]) :is(th, td) {
+  padding: 0 0.5rem 0 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+table:has(img[src*="images/instructions/"]) img {
+  width: 100%;
+  max-width: 18rem;
+  margin: 0 0 0.5rem 0;
+}

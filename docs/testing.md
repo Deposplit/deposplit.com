@@ -91,8 +91,8 @@ altogether.
 
 ## An iPhone or iPad
 
-The app target covers both device families (`TARGETED_DEVICE_FAMILY = 1,2`), so on an iPad it
-runs as an iPad app rather than as an enlarged iPhone one. Any iPhone or iPad on iOS or iPadOS
+The app target is iPhone only (`TARGETED_DEVICE_FAMILY = 1`), so on an iPad it runs as an
+iPhone app, in the iPhone-sized window iPadOS gives such apps. Any iPhone or iPad on iOS or iPadOS
 26.4 or newer will do — that is the deployment target — and it needs a Mac with Xcode. There is
 no counterpart to `adb reverse`, so the device reaches the relay over Wi-Fi, by the Mac's LAN IP.
 
@@ -212,8 +212,8 @@ What a real device adds over the Simulator:
 - **The camera.** Scanning runs for real, so scan the QR code phon shows on the Mac's screen.
 - **Touch ID.** An iPad without Face ID — every iPad mini, for one — authenticates with Touch
   ID, so the *Authentication availability* edge case is about the finger rather than the face.
-- **iPad layout.** All four orientations and resizable windows. Check each tab in landscape and
-  in a narrow window, and that sheets such as the scanner and the paywall present sensibly.
+- **The iPhone window on an iPad.** It is what an iPad owner who installs Deposplit sees. Check
+  each tab in it, and that sheets such as the scanner and the paywall present sensibly.
 - **A locked device.** The last check under [Background refresh](#background-refresh) is only
   answerable here. The `plutil` path there reads `Debug-iphoneos` for a device build, not
   `Debug-iphonesimulator`.
@@ -469,6 +469,12 @@ The website's `/instructionsForUse` shows real Android screenshots, eight per la
 Markdown pages link. `MarkdownControllerSpec` fetches every image the rendered page names, so a
 missing or misnamed file fails `sbt test`. Retake them whenever a screen they show changes.
 
+Four of them have an iPhone twin beside them, in a two-column *Android | iPhone* table: the QR
+code, the filled-in form, the list of shared secrets and the request. Those are named
+`*-iphone.png` and are copies of shots 5, 2, 1 and 4 of
+[Screenshots for the App Store](#screenshots-for-the-app-store), scaled to 660 × 1434 with
+`sips -z 1434 660`. The rest of this section is about the Android ones.
+
 **The device.** Use an AVD of its own rather than the one you test on, because the scenario
 fills it with contacts and secrets. Before capturing:
 
@@ -511,3 +517,76 @@ relay, as in [Three devices](#three-devices), with the emulator's default relay 
   address.
 - `FAKE_PREMIUM=true` is needed to set the relay. With `SKIP_BIOMETRIC=true`, *Reconstruct*
   shows the secret without the unlock prompt.
+
+## Screenshots for the App Store
+
+The App Store listing shows five iPhone screenshots per language. They live in App Store Connect,
+not in this repository. Retake them whenever a screen they show changes. Shots 1, 2, 4 and 5 also
+appear in the Instructions for Use, so a retake of one of them replaces its `*-iphone.png` copy
+there too.
+
+**The Simulator.** Use a simulator of its own, because the scenario fills it with contacts and
+secrets: an iPhone 17 Pro Max, whose 1320 × 2868 fits the large-display slot. Run the app from
+Xcode rather than with `simctl install`, so that the scheme attaches `Deposplit.storekit` and the
+paywall has a price. Set the status bar before capturing, and again after every boot, because
+the override does not survive one. Quitting Device Hub shuts the simulator down, so minimise it
+instead.
+
+```bash
+xcrun simctl status_bar <UDID> override --time "9:41" --dataNetwork wifi --wifiMode active \
+  --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" \
+  --batteryState discharging --batteryLevel 100     # "charged" draws a bolt
+xcrun simctl io <UDID> screenshot --type=png 1-split-shared.png   # and so on, one per shot
+```
+
+**The language.** Write `AppleLanguages` and `AppleLocale` for the whole simulator, then reboot
+it and run the app again:
+
+```bash
+xcrun simctl spawn <UDID> defaults write -g AppleLanguages -array de-CH   # or en-US
+xcrun simctl spawn <UDID> defaults write -g AppleLocale de_CH             # or en_US
+xcrun simctl shutdown <UDID> && xcrun simctl boot <UDID>
+```
+
+**Two sizes, and no alpha.** App Store Connect requires *iPhone with Dynamic Island (medium
+display)*, which takes only 1206 × 2622 or 1179 × 2556 and refuses 1320 × 2868 as having invalid
+dimensions. The large display is optional, and without its own shots it scales up the medium
+ones. Apple also refuses images with an alpha channel, and `simctl` writes RGBA. So redraw every
+shot opaque, by drawing it into a CoreGraphics context made with `CGImageAlphaInfo.noneSkipLast`,
+once at 1320 × 2868 for the large slot and once at 1206 × 2622 for the medium one. The two have
+the same aspect ratio to within 0.1 %.
+
+**The scenario.** It is the one for the Instructions for Use, with the Simulator as Alice:
+- **The relay.** Give Alice `http://localhost:9000` before she registers:
+  `xcrun simctl spawn <UDID> defaults write com.deposplit.Deposplit defaultRelayBaseURL http://localhost:9000`.
+  *Settings → Default relay* sits behind Premium, and the paywall has to stay locked until its
+  shot.
+- **Contacts.** Alice adds each holder by manual entry, with the keys phon shows under *My
+  contact details*. Each holder adds Alice by pasting the payload of her QR code, which a
+  screenshot of *My QR Code* yields to any QR decoder.
+- **Alice's secrets.** *BitLocker* 2 of 4 to all four holders. *Seed Phrase* 2 of 3 to Bob, Carol
+  and Dave, which draws the *Margin of one* badge. *2FA* 2 of 4 to all four. One secret alone
+  leaves the list looking empty, and three is the free tier's limit.
+- **The holder's side.** Bob adds Carol, and Carol adds Bob, because a secret needs two holders.
+  Bob splits *Bitcoin* between Alice and Carol and asks for it back. Leave the request
+  unanswered until both languages are taken.
+
+**The five shots, in upload order:**
+1. *My shared Secrets*, with all three cards picked up
+2. the new-secret form, filled in as *BitLocker* 2 of 4, before *Deposit*
+3. BitLocker's holders
+4. *Requests*, with Bob's request
+5. *My QR Code*
+
+The paywall is not among them, because local StoreKit testing prices in US dollars, which is
+wrong in almost every storefront. Take it once, in English, as Premium's review screenshot: the
+new-secret form's *See Premium* leads there once the free tier is full.
+
+**What to watch for.**
+- **My QR Code** must not advertise `localhost`. Delete `defaultRelayBaseURL`, restart the app,
+  take the shot, write it back and restart again. While it is unset, the *Requests* tab lists
+  what the production relay holds for Alice, which is nothing.
+- **The form with three secrets** opens under a banner saying the free ones are in use. Buy
+  Premium in the local StoreKit, after the paywall shot, and *Debug → StoreKit → Manage
+  Transactions* takes it back. The form checks the limit when it opens, so cancel it and open
+  it again after buying.

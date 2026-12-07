@@ -4,8 +4,9 @@ Deposplit teilt ein Geheimnis in Teile auf und vertraut jeden Teil einer anderen
 selbst gewählte Anzahl davon genügt, um es wieder zusammenzusetzen; wer weniger Teile hat, erfährt
 nichts darüber. Nötig sind nur die App – und mindestens zwei Personen, die sie ebenfalls verwenden.
 
-Die Bildschirmfotos stammen von Android. Auf dem iPhone sehen die Bildschirme etwas anders aus, die
-Schritte sind aber dieselben; wo eine Beschriftung abweicht, steht die des iPhones in Klammern.
+Wo beide abgebildet sind, steht Android links und das iPhone rechts; die übrigen Bildschirmfotos
+stammen von Android. Die Schritte sind auf beiden dieselben; wo eine Beschriftung abweicht, steht
+die des iPhones in Klammern.
 
 ## 1. Pseudonym wählen
 
@@ -34,7 +35,10 @@ Ist kein Treffen möglich, nimmt **Kontakt manuell erfassen** stattdessen das Ps
 Schlüssel der anderen Person entgegen; danach fragt die App, wie sicher es ist, dass die Schlüssel
 wirklich von ihr stammen.
 
-![Mein QR-Code](/assets/images/instructions/de/2-qr-code.png)
+| Android | iPhone |
+|---|---|
+| ![Mein QR-Code](/assets/images/instructions/de/2-qr-code.png) | ![Mein QR-Code auf dem iPhone](/assets/images/instructions/de/2-qr-code-iphone.png) |
+
 ![Kontakte, noch leer, mit QR-Code scannen und Kontakt manuell erfassen](/assets/images/instructions/de/2-add-contact.png)
 
 ## 3. Geheimnis teilen
@@ -57,8 +61,10 @@ Gut zu wissen:
   eine Warnung; das erledigt sich von selbst.
 - Bis zu drei Geheimnisse gleichzeitig sind kostenlos – siehe [Preis](/price).
 
-![Geheimnis aufteilen & verteilen, ausgefüllt: BitLocker, vier Empfänger, 2 von 4](/assets/images/instructions/de/3-split-share.png)
-![Meine shared Secrets mit BitLocker und seinen vier Verwahrern](/assets/images/instructions/de/3-shared-secrets.png)
+| Android | iPhone |
+|---|---|
+| ![Geheimnis aufteilen & verteilen, ausgefüllt: BitLocker, vier Empfänger, 2 von 4](/assets/images/instructions/de/3-split-share.png) | ![Aufteilen & verteilen auf dem iPhone, ausgefüllt: BitLocker, vier Empfänger, Schwellenwert 2 von 4](/assets/images/instructions/de/3-split-share-iphone.png) |
+| ![Meine shared Secrets mit BitLocker und seinen vier Verwahrern](/assets/images/instructions/de/3-shared-secrets.png) | ![Meine shared Secrets auf dem iPhone: 2FA, Seed Phrase (mit dem Hinweis Sicherheitsabstand von eins) und BitLocker](/assets/images/instructions/de/3-shared-secrets-iphone.png) |
 
 ## 4. Geheimnis wiederherstellen
 
@@ -79,4 +85,6 @@ meldet Deposplit das mit einer Mitteilung. Unter **Anfragen** dann **Genehmigen*
 erst, wenn persönlich oder per Telefon geklärt ist, dass die Anfrage wirklich von dieser Person
 stammt. Sonst **Verweigern**.
 
-![Anfragen, mit einer Abrufanfrage von Bob zum Genehmigen oder Verweigern](/assets/images/instructions/de/4-request.png)
+| Android | iPhone |
+|---|---|
+| ![Anfragen, mit einer Abrufanfrage von Bob zum Genehmigen oder Verweigern](/assets/images/instructions/de/4-request.png) | ![Anfragen auf dem iPhone, mit einer Abrufanfrage von Bob zum Genehmigen oder Verweigern](/assets/images/instructions/de/4-request-iphone.png) |

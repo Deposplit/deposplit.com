@@ -4,8 +4,9 @@ Deposplit splits a secret into pieces and entrusts each piece to a different per
 them that you choose is enough to put it back together; fewer learn nothing about it. All you need
 is the app — and at least two people who use it too.
 
-The screenshots show Android. On an iPhone the screens look a little different, but the steps are
-the same; where a label differs, the iPhone's follows in brackets.
+Where both are shown, Android is on the left and the iPhone on the right; the other screenshots
+show Android. The steps are the same on both, and where a label differs, the iPhone's follows in
+brackets.
 
 ## 1. Create your pseudonym
 
@@ -32,7 +33,10 @@ Both of you have to add each other: Deposplit only takes on pieces from people i
 If you cannot meet, **Enter contact manually** accepts the other person's pseudonym and keys
 instead; it then asks how sure you are that the keys really are theirs.
 
-![My QR Code](/assets/images/instructions/en/2-qr-code.png)
+| Android | iPhone |
+|---|---|
+| ![My QR Code](/assets/images/instructions/en/2-qr-code.png) | ![My QR Code on an iPhone](/assets/images/instructions/en/2-qr-code-iphone.png) |
+
 ![Contacts, still empty, offering Scan QR code and Enter contact manually](/assets/images/instructions/en/2-add-contact.png)
 
 ## 3. Share a secret
@@ -54,8 +58,10 @@ Good to know:
   is marked *Unrecoverable* or shows a warning; this clears up by itself.
 - Up to three secrets at a time are free of charge — see [Price](/price).
 
-![Split & Share Secret, filled in: BitLocker, four recipients, 2 of 4](/assets/images/instructions/en/3-split-share.png)
-![My shared Secrets, listing BitLocker with its four holders](/assets/images/instructions/en/3-shared-secrets.png)
+| Android | iPhone |
+|---|---|
+| ![Split & Share Secret, filled in: BitLocker, four recipients, 2 of 4](/assets/images/instructions/en/3-split-share.png) | ![Split & Share on an iPhone, filled in: BitLocker, four recipients, threshold 2 of 4](/assets/images/instructions/en/3-split-share-iphone.png) |
+| ![My shared Secrets, listing BitLocker with its four holders](/assets/images/instructions/en/3-shared-secrets.png) | ![My shared Secrets on an iPhone: 2FA, Seed Phrase with a Margin of one warning, and BitLocker](/assets/images/instructions/en/3-shared-secrets-iphone.png) |
 
 ## 4. Recover a secret
 
@@ -74,4 +80,6 @@ Good to know:
 you know with a notification. Under **Requests**, tap **Approve** — but only once you have made
 sure, in person or by phone, that the request really comes from them. Otherwise, tap **Deny**.
 
-![Requests, with a retrieval request from Bob to approve or deny](/assets/images/instructions/en/4-request.png)
+| Android | iPhone |
+|---|---|
+| ![Requests, with a retrieval request from Bob to approve or deny](/assets/images/instructions/en/4-request.png) | ![Requests on an iPhone, with a retrieval request from Bob to approve or deny](/assets/images/instructions/en/4-request-iphone.png) |
