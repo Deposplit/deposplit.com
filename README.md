@@ -112,7 +112,7 @@ app target for the Simulator without running it.
 
 A green test run from a push to `main` deploys the relay to Clever Cloud
 (`cleverCloud.yml`), which then checks that the public relay answers a signed request. The
-Clever Tools it deploys with are locked in `.github/clever-tools/`.
+Clever Tools it deploys with are locked in `deploy-tools/`.
 
 CodeQL scans all three repositories. Here it runs as GitHub's *default setup* and covers the
 workflows only, since CodeQL has no Scala. JavaScript is left out, so that the vendored htmx

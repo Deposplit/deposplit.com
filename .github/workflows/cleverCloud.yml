@@ -47,11 +47,11 @@ jobs:
       # From a lockfile, so every deploy installs the same packages, indirect ones included, and
       # without install scripts, since this job holds the production secrets. Dependabot proposes
       # newer versions.
-      run: npm ci --ignore-scripts --prefix .github/clever-tools
+      run: npm ci --ignore-scripts --prefix deploy-tools
     - name: Link to the app # https://github.com/CleverCloud/clever-tools/blob/master/src/commands/link/link.docs.md
-      run: .github/clever-tools/node_modules/.bin/clever link ${{ secrets.CLEVER_APP_ID }}
+      run: deploy-tools/node_modules/.bin/clever link ${{ secrets.CLEVER_APP_ID }}
     - name: Deploy, or rebuild if this commit is already deployed # https://github.com/CleverCloud/clever-tools/blob/master/src/commands/deploy/deploy.docs.md
-      run: .github/clever-tools/node_modules/.bin/clever deploy --same-commit-policy rebuild
+      run: deploy-tools/node_modules/.bin/clever deploy --same-commit-policy rebuild
     - name: Check that the relay answers a signed request
       # `clever deploy` returns once Clever Cloud sees the process up, which is not yet the public
       # relay answering from its database. The script says what it proves and what it cannot.

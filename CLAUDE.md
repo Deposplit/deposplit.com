@@ -135,6 +135,7 @@ swift build
 | `app/views/` | Twirl templates; `Phon/` is the emulator's own, with its own document layout |
 | `conf/` | `routes` (production), `dev.routes` (mounts phon) and `phon.routes` (one route per phon screen), `openapi.yaml`, `evolutions/`, `messages` + `messages.de` |
 | `public/markdowns/` | Landing page copy, English and German |
+| `deploy-tools/` | The locked Clever Tools that `cleverCloud.yml` deploys the relay with. Not part of the app |
 
 Landing page copy is Markdown loaded over HTMX, not inline in the Twirl templates. Both
 locales must be kept in sync.
