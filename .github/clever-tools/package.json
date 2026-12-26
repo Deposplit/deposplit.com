@@ -1,0 +1,8 @@
+{
+  "name": "deploy-tools",
+  "description": "The Clever Tools that cleverCloud.yml deploys with, locked so that every deploy installs the same packages",
+  "private": true,
+  "dependencies": {
+    "clever-tools": "5.3.0"
+  }
+}

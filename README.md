@@ -104,12 +104,15 @@ For the apps, see each repository's own README. In short: `./gradlew test` in `A
 ## Continuous integration
 
 Each repository has a `test.yml` workflow running its own suite on every push, on pull
-requests targeting `main`, and weekly, plus weekly Dependabot updates. Third-party actions
-are pinned to commit SHAs. No job starts a device, emulator or simulator: the iOS workflow
-tests the `hexagon` package and compiles the app target for the Simulator without running it.
+requests targeting `main`, and weekly. A second job lints the workflows with
+[zizmor](https://docs.zizmor.sh), and fails on any finding. Dependabot proposes updates weekly,
+once a release is a week old. Third-party actions are pinned to commit SHAs. No job starts a
+device, emulator or simulator: the iOS workflow tests the `hexagon` package and compiles the
+app target for the Simulator without running it.
 
 A green test run from a push to `main` deploys the relay to Clever Cloud
-(`cleverCloud.yml`), which then checks that the public relay answers a signed request.
+(`cleverCloud.yml`), which then checks that the public relay answers a signed request. The
+Clever Tools it deploys with are locked in `.github/clever-tools/`.
 
 CodeQL scans all three repositories. Here it runs as GitHub's *default setup* and covers the
 workflows only, since CodeQL has no Scala. JavaScript is left out, so that the vendored htmx

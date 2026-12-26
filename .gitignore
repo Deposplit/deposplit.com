@@ -19,3 +19,6 @@ metals.sbt
 .DS_Store
 
 conf/localhostMac.conf
+
+# The Clever Tools, installed by cleverCloud.yml
+node_modules/
