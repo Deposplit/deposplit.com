@@ -25,12 +25,12 @@ libraryDependencies += jdbc
 libraryDependencies += evolutions
 libraryDependencies += "org.playframework.anorm" %% "anorm" % "3.1.0"
 libraryDependencies += "org.postgresql" % "postgresql" % "42.7.15"
-libraryDependencies += "com.h2database" % "h2" % "2.5.252"
+libraryDependencies += "com.h2database" % "h2" % "2.6.260"
 libraryDependencies += "org.typelevel" %% "laika-core" % "1.3.2"
 libraryDependencies += "org.scalatestplus.play" %% "scalatestplus-play" % "7.0.2" % Test
 
 // phon
-libraryDependencies += "com.google.zxing" % "javase" % "3.5.4"
+libraryDependencies += "com.google.zxing" % "javase" % "3.6.0"
 
 // Adds additional packages into Twirl
 //TwirlKeys.templateImports += "com.deposplit.controllers._"
