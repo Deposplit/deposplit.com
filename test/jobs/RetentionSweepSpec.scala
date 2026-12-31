@@ -36,6 +36,7 @@ import play.api.test.Helpers.*
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.Base64
 import java.util.UUID
 
 /** RetentionSweep against the real Anorm repository and the in-memory H2 database, with the retention periods from
@@ -56,9 +57,9 @@ class RetentionSweepSpec extends PlaySpec with GuiceOneAppPerSuite:
 
   private def pushRotation(oldKey: RequestSigner, recipient: RequestSigner): String =
     val newKey = new RequestSigner()
-    val cipherSuite = "ed25519+x25519-v1"
-    // Any 32 bytes will do for the new encryption key: the relay checks its length, not what it is.
-    val newEncKey = new RequestSigner().publicKeyHeader
+    val cipherSuite = "mldsa65+xwing-v1"
+    // Any 1,216 bytes will do for the new encryption key: the relay checks its length, not what it is.
+    val newEncKey = Base64.getUrlEncoder.withoutPadding.encodeToString(Array.fill(1216)(0x05.toByte))
     val sig = oldKey.signRotation(recipient.publicKeyHeader, newKey.publicKeyHeader, newEncKey, cipherSuite)
     val body =
       s"""{"recipientKey":"${recipient.publicKeyHeader}","newVerifyKey":"${newKey.publicKeyHeader}","newEncKey":"$newEncKey","newCipherSuite":"$cipherSuite","signature":"$sig"}"""

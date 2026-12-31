@@ -58,7 +58,7 @@ class KeyRotationsController @Inject() (
       newEncStr <- (json \ "newEncKey")
         .asOpt[String]
         .toRight(BadRequest(errorJson("missing_field", "newEncKey is required")))
-      newEncKey <- X25519Key.fromBase64Url(newEncStr).left.map(e => BadRequest(errorJson("invalid_field", e)))
+      newEncKey <- EncKey.fromBase64Url(newEncStr).left.map(e => BadRequest(errorJson("invalid_field", e)))
       suiteStr <- (json \ "newCipherSuite")
         .asOpt[String]
         .toRight(BadRequest(errorJson("missing_field", "newCipherSuite is required")))

@@ -39,7 +39,7 @@ import scala.util.Try
   * The transport signature authenticates the HTTP caller for one specific call and is never persisted — it gives a
   * later reader of a row nothing to re-verify authorship against. These two signatures ride with the row instead, so
   * any reader (not just the relay that received the original request) can independently re-verify who authored it,
-  * using only the author's Ed25519 public key. This is required for BYOR: a passive third-party relay performs no
+  * using only the author's public verify key. This is required for BYOR: a passive third-party relay performs no
   * verification of its own.
   *
   * Same newline-joined UTF-8 idiom as the transport canonical string. Two deliberate choices exist purely to keep this
@@ -113,7 +113,7 @@ object PayloadCanonical:
   def forRotation(
       recipientKey: PublicKey,
       newVerifyKey: PublicKey,
-      newEncKey: X25519Key,
+      newEncKey: EncKey,
       newCipherSuite: CipherSuite
   ): Array[Byte] =
     Seq(

@@ -56,8 +56,8 @@ cloned side by side into a `Deposplit/` workspace that is itself not a git repos
 
 ## How it works, briefly
 
-- **Your identity is a keypair, not an account.** The apps generate an Ed25519 pair for
-  authentication and an X25519 pair for encryption at first launch. There is no
+- **Your identity is a keypair, not an account.** The apps generate an ML-DSA-65 pair for
+  authentication and an X-Wing pair for encryption at first launch, both post-quantum. There is no
   registration, no e-mail, no password.
 - **Contacts are exchanged out of band.** Ideally by scanning a QR code in person. The
   relay has no directory and no invitation flow, so it never learns who anybody is or who
@@ -78,7 +78,7 @@ cloned side by side into a `Deposplit/` workspace that is itself not a git repos
 | Schema | Play Evolutions, `conf/evolutions/default/1.sql` |
 | API specification | OpenAPI 3.0, `conf/openapi.yaml` |
 | Landing page | Twirl + HTMX + Bootstrap, copy in `public/markdowns/` (English and German) |
-| Cryptography | BouncyCastle, for Ed25519 signature verification only |
+| Cryptography | BouncyCastle, for ML-DSA-65 signature verification only |
 
 The relay never decrypts anything, so its only cryptographic dependency is signature
 verification. See [docs/security.md](docs/security.md) for why there is no libsodium
@@ -90,8 +90,8 @@ document store.
 ```bash
 sbt run                                     # dev server, auto-reloads on change
 sbt run -Dconfig.file=conf/localhost.conf   # dev server against the local H2 database
-sbt test                                    # all tests (500)
-sbt relay/test                              # the relay hexagon only (124)
+sbt test                                    # all tests (512)
+sbt relay/test                              # the relay hexagon only (126)
 sbt compile
 sbt dist                                    # production distribution zip
 ```
@@ -99,7 +99,7 @@ sbt dist                                    # production distribution zip
 Tests need no external services: `conf/test.conf` runs against in-memory H2.
 
 For the apps, see each repository's own README. In short: `./gradlew test` in `Android/`
-(221 in `:hexagon`, 27 in `:app`) and `swift test` in `iOS/hexagon/` (226).
+(224 in `:hexagon`, 33 in `:app`) and `swift test` in `iOS/hexagon/` (235).
 
 ## Continuous integration
 

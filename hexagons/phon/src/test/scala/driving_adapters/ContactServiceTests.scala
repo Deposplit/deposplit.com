@@ -82,8 +82,8 @@ class ContactServiceTests extends munit.FunSuite:
   private def makeContact(): Contact = Contact(
     id = UUID.randomUUID(),
     pseudonym = "bob",
-    verifyKey = Array.fill(32)(0x01.toByte),
-    encKey = Array.fill(32)(0x02.toByte),
+    verifyKey = Array.fill(1952)(0x01.toByte),
+    encKey = Array.fill(1216)(0x02.toByte),
     verificationLevel = VerificationLevel.VeryHigh,
     verifiedAt = Some(Instant.EPOCH),
     addedAt = Instant.EPOCH
@@ -98,16 +98,16 @@ class ContactServiceTests extends munit.FunSuite:
     )
     val original = makeContact()
     repo.save(original)
-    val newEd = Array.fill(32)(0x03.toByte)
-    val newX = Array.fill(32)(0x04.toByte)
+    val newVerifyKey = Array.fill(1952)(0x03.toByte)
+    val newEncKey = Array.fill(1216)(0x04.toByte)
 
-    svc.updateContact(original.id, verifyKey = Some(newEd), encKey = Some(newX))
+    svc.updateContact(original.id, verifyKey = Some(newVerifyKey), encKey = Some(newEncKey))
 
     val updated = repo.getById(original.id).getOrElse(fail("contact missing"))
     assertEquals(updated.id, original.id)
     assertEquals(updated.pseudonym, original.pseudonym)
-    assert(updated.verifyKey.sameElements(newEd))
-    assert(updated.encKey.sameElements(newX))
+    assert(updated.verifyKey.sameElements(newVerifyKey))
+    assert(updated.encKey.sameElements(newEncKey))
   }
 
   test("updateContact can change only one key") {
@@ -119,12 +119,12 @@ class ContactServiceTests extends munit.FunSuite:
     )
     val original = makeContact()
     repo.save(original)
-    val newEd = Array.fill(32)(0x05.toByte)
+    val newVerifyKey = Array.fill(1952)(0x05.toByte)
 
-    svc.updateContact(original.id, verifyKey = Some(newEd))
+    svc.updateContact(original.id, verifyKey = Some(newVerifyKey))
 
     val updated = repo.getById(original.id).getOrElse(fail("contact missing"))
-    assert(updated.verifyKey.sameElements(newEd))
+    assert(updated.verifyKey.sameElements(newVerifyKey))
     assert(updated.encKey.sameElements(original.encKey))
   }
 
@@ -137,7 +137,7 @@ class ContactServiceTests extends munit.FunSuite:
     )
 
     intercept[IllegalStateException] {
-      svc.updateContact(UUID.randomUUID(), verifyKey = Some(Array.fill(32)(0x01.toByte)))
+      svc.updateContact(UUID.randomUUID(), verifyKey = Some(Array.fill(1952)(0x01.toByte)))
     }
   }
 
@@ -152,12 +152,12 @@ class ContactServiceTests extends munit.FunSuite:
     )
     val original = makeContact()
     repo.save(original)
-    val newEd = Array.fill(32)(0x06.toByte)
+    val newVerifyKey = Array.fill(1952)(0x06.toByte)
 
-    svc.updateContact(original.id, verifyKey = Some(newEd), verificationLevel = Some(VerificationLevel.Low))
+    svc.updateContact(original.id, verifyKey = Some(newVerifyKey), verificationLevel = Some(VerificationLevel.Low))
 
     val updated = repo.getById(original.id).getOrElse(fail("contact missing"))
-    assert(updated.verifyKey.sameElements(newEd))
+    assert(updated.verifyKey.sameElements(newVerifyKey))
     assertEquals(updated.verificationLevel, VerificationLevel.Low)
   }
 
@@ -171,7 +171,7 @@ class ContactServiceTests extends munit.FunSuite:
     val original = makeContact().copy(verificationLevel = VerificationLevel.Low)
     repo.save(original)
 
-    svc.updateContact(original.id, verifyKey = Some(Array.fill(32)(0x07.toByte)))
+    svc.updateContact(original.id, verifyKey = Some(Array.fill(1952)(0x07.toByte)))
 
     assertEquals(repo.getById(original.id).map(_.verificationLevel), Some(VerificationLevel.VeryHigh))
   }
@@ -192,7 +192,7 @@ class ContactServiceTests extends munit.FunSuite:
     svc.updateContact(original.id, verificationLevel = Some(VerificationLevel.High))
     assertEquals(repo.getById(original.id).flatMap(_.keyChangedAt), None)
 
-    svc.updateContact(original.id, verifyKey = Some(Array.fill(32)(0x08.toByte)))
+    svc.updateContact(original.id, verifyKey = Some(Array.fill(1952)(0x08.toByte)))
     assert(repo.getById(original.id).flatMap(_.keyChangedAt).isDefined)
   }
 
@@ -237,7 +237,7 @@ class ContactServiceTests extends munit.FunSuite:
     )
     val original = makeContact()
     repo.save(original)
-    val oldKey = Array.fill(32)(0x09.toByte)
+    val oldKey = Array.fill(1952)(0x09.toByte)
 
     svc.markKeyCompromised(original.id, verifyKey = Some(oldKey))
 
@@ -259,8 +259,8 @@ class ContactServiceTests extends munit.FunSuite:
 
     svc.addFromQr(
       "bob",
-      Array.fill(32)(0x01.toByte),
-      Array.fill(32)(0x02.toByte),
+      Array.fill(1952)(0x01.toByte),
+      Array.fill(1216)(0x02.toByte),
       CipherSuite.current,
       VerificationLevel.VeryHigh
     )
@@ -278,8 +278,8 @@ class ContactServiceTests extends munit.FunSuite:
 
     svc.addManually(
       "bob",
-      Array.fill(32)(0x01.toByte),
-      Array.fill(32)(0x02.toByte),
+      Array.fill(1952)(0x01.toByte),
+      Array.fill(1216)(0x02.toByte),
       VerificationLevel.VeryLow
     )
 
@@ -298,14 +298,14 @@ class ContactServiceTests extends munit.FunSuite:
 
     svc.addManually(
       "bob",
-      Array.fill(32)(0x01.toByte),
-      Array.fill(32)(0x02.toByte),
+      Array.fill(1952)(0x01.toByte),
+      Array.fill(1216)(0x02.toByte),
       VerificationLevel.High
     )
     svc.addFromQr(
       "carol",
-      Array.fill(32)(0x03.toByte),
-      Array.fill(32)(0x04.toByte),
+      Array.fill(1952)(0x03.toByte),
+      Array.fill(1216)(0x04.toByte),
       CipherSuite.current,
       VerificationLevel.Low
     )
@@ -327,7 +327,7 @@ class ContactServiceTests extends munit.FunSuite:
       svc.addFromQr(
         "bob",
         Array.fill(16)(0x01.toByte),
-        Array.fill(32)(0x02.toByte),
+        Array.fill(1216)(0x02.toByte),
         CipherSuite.current,
         VerificationLevel.VeryHigh
       )
@@ -347,8 +347,8 @@ class ContactServiceTests extends munit.FunSuite:
     intercept[IllegalArgumentException] {
       svc.addManually(
         "bob",
-        Array.fill(32)(0x01.toByte),
-        Array.fill(32)(0x02.toByte),
+        Array.fill(1952)(0x01.toByte),
+        Array.fill(1216)(0x02.toByte),
         VerificationLevel.Low,
         relayBaseUrl = Some("172.22.114.13:9000")
       )
@@ -356,8 +356,8 @@ class ContactServiceTests extends munit.FunSuite:
     intercept[IllegalArgumentException] {
       svc.addFromQr(
         "carol",
-        Array.fill(32)(0x03.toByte),
-        Array.fill(32)(0x04.toByte),
+        Array.fill(1952)(0x03.toByte),
+        Array.fill(1216)(0x04.toByte),
         CipherSuite.current,
         VerificationLevel.VeryHigh,
         relayBaseUrl = Some("file:///etc/hosts")
@@ -376,15 +376,15 @@ class ContactServiceTests extends munit.FunSuite:
 
     svc.addManually(
       "bob",
-      Array.fill(32)(0x01.toByte),
-      Array.fill(32)(0x02.toByte),
+      Array.fill(1952)(0x01.toByte),
+      Array.fill(1216)(0x02.toByte),
       VerificationLevel.Low,
       relayBaseUrl = Some(" https://relay.example/ ")
     )
     svc.addFromQr(
       "carol",
-      Array.fill(32)(0x03.toByte),
-      Array.fill(32)(0x04.toByte),
+      Array.fill(1952)(0x03.toByte),
+      Array.fill(1216)(0x04.toByte),
       CipherSuite.current,
       VerificationLevel.VeryHigh,
       relayBaseUrl = Some("http://172.22.114.13:9000/")
@@ -510,15 +510,15 @@ class ContactServiceTests extends munit.FunSuite:
 
     svc.addManually(
       "bob",
-      Array.fill(32)(0x01.toByte),
-      Array.fill(32)(0x02.toByte),
+      Array.fill(1952)(0x01.toByte),
+      Array.fill(1216)(0x02.toByte),
       VerificationLevel.VeryLow,
       nickname = Some("  Bobby  ")
     )
     svc.addFromQr(
       "carol",
-      Array.fill(32)(0x03.toByte),
-      Array.fill(32)(0x04.toByte),
+      Array.fill(1952)(0x03.toByte),
+      Array.fill(1216)(0x04.toByte),
       CipherSuite.current,
       VerificationLevel.VeryHigh,
       nickname = Some("   ")
@@ -539,8 +539,8 @@ class ContactServiceTests extends munit.FunSuite:
 
     svc.addManually(
       "bob",
-      Array.fill(32)(0x01.toByte),
-      Array.fill(32)(0x02.toByte),
+      Array.fill(1952)(0x01.toByte),
+      Array.fill(1216)(0x02.toByte),
       VerificationLevel.VeryLow
     )
 

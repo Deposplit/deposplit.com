@@ -41,7 +41,7 @@ class KeyRotationsService @Inject() (repository: KeyRotationRepository) extends 
       oldVerifyKey: PublicKey,
       recipientKey: PublicKey,
       newVerifyKey: PublicKey,
-      newEncKey: X25519Key,
+      newEncKey: EncKey,
       newCipherSuite: CipherSuite,
       signature: Signature
   ): Either[Error, KeyRotation] =

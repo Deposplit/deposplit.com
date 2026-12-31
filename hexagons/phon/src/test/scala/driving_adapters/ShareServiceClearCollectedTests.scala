@@ -42,7 +42,7 @@ class ShareServiceClearCollectedTests extends munit.FunSuite:
     id = UUID.randomUUID(),
     pseudonym = "alice",
     verifyKey = aliceKeys.publicKey,
-    encKey = Array.fill(32)(0x01.toByte),
+    encKey = Array.fill(1216)(0x01.toByte),
     verificationLevel = VerificationLevel.VeryHigh,
     verifiedAt = None,
     addedAt = Instant.now()

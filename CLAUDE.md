@@ -44,6 +44,10 @@ released client and invalidates the cross-platform vector tests. Any change here
 on **all four** implementations — relay, phon, Android, iOS — together, with the fixed-seed
 vector tests updated in lockstep.
 
+**Never index a public key, index its hash.** PostgreSQL refuses an index entry over 2,704 bytes and
+H2 does not, so an index or a `UNIQUE` on ML-DSA-65 keys passes every test and fails in production.
+`KeyHash` in the persistence adapter computes the hash.
+
 **Pre-launch means no migrations.** Edit `conf/evolutions/default/1.sql` **in place**; do
 not add `2.sql`. Test relays and devices are reset to a clean slate instead.
 
@@ -91,7 +95,7 @@ phon is still normal and needs no justification; skipping domain logic does.
 ```bash
 sbt run                                     # dev server, auto-reloads
 sbt run -Dconfig.file=conf/localhost.conf   # dev server against local H2 (needed for phon)
-sbt test                                    # all tests (503: relay 124, phon 215, root 164)
+sbt test                                    # all tests (512: relay 126, phon 218, root 168)
 sbt relay/test                              # relay hexagon only
 sbt compile
 sbt dist
@@ -104,13 +108,13 @@ The sibling repositories, for reference:
 
 ```bash
 # from Android/
-./gradlew test                    # JVM unit tests, no device needed (221 :hexagon, 27 :app)
+./gradlew test                    # JVM unit tests, no device needed (224 :hexagon, 33 :app)
 ./gradlew :app:lintDebug          # the four gated lint checks
 ./gradlew :hexagon:test           # hexagon only
 ./gradlew assembleDebug
 
 # from iOS/hexagon/
-swift test                        # 226 tests
+swift test                        # 235 tests
 swift build
 ```
 

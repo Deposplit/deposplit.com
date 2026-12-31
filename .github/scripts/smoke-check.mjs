@@ -13,7 +13,7 @@
 // few minutes, so an instance that is still starting gets the time it needs.
 //
 // The signing string is AuthHelper's: nonce, method, path with query and hex SHA-256 of the body,
-// joined by newlines, signed with Ed25519.
+// joined by newlines, signed with ML-DSA-65. That needs Node.js 24 or newer.
 
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 
@@ -27,8 +27,9 @@ const path = '/share-requests?role=recipient'
 const deadline = Date.now() + 5 * 60 * 1000
 const pause = 10 * 1000
 
-const { publicKey, privateKey } = generateKeyPairSync('ed25519')
-const verifyKey = publicKey.export({ format: 'jwk' }).x // the raw 32 bytes, base64url
+const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65')
+// An SPKI structure ends with the raw public key, 1,952 bytes for ML-DSA-65.
+const verifyKey = publicKey.export({ format: 'der', type: 'spki' }).subarray(-1952).toString('base64url')
 const emptyBodyHash = createHash('sha256').update('').digest('hex')
 
 async function attempt() {

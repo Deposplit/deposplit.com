@@ -64,8 +64,8 @@ class PhonViewModelsSpec extends PlaySpec {
     ShareRequest(
       id = UUID.randomUUID(),
       secretId = secretId,
-      senderKey = Array.fill(32)(7.toByte),
-      recipientKey = Array.fill(32)(8.toByte),
+      senderKey = Array.fill(1952)(7.toByte),
+      recipientKey = Array.fill(1952)(8.toByte),
       sealedLabel = "label".getBytes("UTF-8"),
       secretCreatedAt = now,
       transactionType = kind,

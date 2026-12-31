@@ -25,11 +25,12 @@
 package driving_adapters
 
 import driven_ports.persistence.ShareRepository
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator
+import org.bouncycastle.crypto.params.MLDSAKeyGenerationParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 import value_objects.*
 
 import java.security.SecureRandom
@@ -142,27 +143,27 @@ class InMemoryShareRepository extends ShareRepository:
     requests = requests.map(r => if r.id == id then r.copy(requestedAt = requestedAt, respondedAt = respondedAt) else r)
 
 // ---------------------------------------------------------------------------
-// Fixtures — real Ed25519 keypairs, since senderSignature/recipientSignature now
+// Fixtures — real ML-DSA-65 keypairs, since senderSignature/recipientSignature now
 // require a genuinely valid signature, not just a well-formed public key.
 // ---------------------------------------------------------------------------
 object Fixtures:
   private val encoder = Base64.getUrlEncoder.withoutPadding
 
-  final case class KeyPair(publicKey: PublicKey, privateKeyBytes: Array[Byte]):
+  final case class KeyPair(publicKey: PublicKey, privateKeySeed: Array[Byte]):
     def sign(bytes: Array[Byte]): Signature =
-      val signer = Ed25519Signer()
-      signer.init(true, Ed25519PrivateKeyParameters(privateKeyBytes, 0))
+      val signer = MLDSASigner()
+      signer.init(true, MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, privateKeySeed))
       signer.update(bytes, 0, bytes.length)
       Signature.fromBytes(signer.generateSignature()).getOrElse(throw IllegalStateException("sign failed"))
 
   def generateKeyPair(): KeyPair =
-    val gen = Ed25519KeyPairGenerator()
-    gen.init(Ed25519KeyGenerationParameters(SecureRandom()))
+    val gen = MLDSAKeyPairGenerator()
+    gen.init(MLDSAKeyGenerationParameters(SecureRandom(), MLDSAParameters.ml_dsa_65))
     val pair = gen.generateKeyPair()
-    val pubBytes = pair.getPublic.asInstanceOf[Ed25519PublicKeyParameters].getEncoded
-    val privBytes = pair.getPrivate.asInstanceOf[Ed25519PrivateKeyParameters].getEncoded
+    val pubBytes = pair.getPublic.asInstanceOf[MLDSAPublicKeyParameters].getEncoded
+    val seed = pair.getPrivate.asInstanceOf[MLDSAPrivateKeyParameters].getSeed
     val publicKey = PublicKey.fromBytes(pubBytes).getOrElse(throw IllegalStateException("fixture setup"))
-    KeyPair(publicKey, privBytes)
+    KeyPair(publicKey, seed)
 
   val aliceKeys: KeyPair = generateKeyPair()
   val bobKeys: KeyPair = generateKeyPair()
@@ -196,7 +197,7 @@ class ShareRequestsServiceTests extends munit.FunSuite:
     (repo, ShareRequestsService(repo))
 
   /** Signs and opens a share request — the signing counterpart of `service.openShareRequest` used throughout these
-    * tests, since a genuinely valid Ed25519 signature is now required.
+    * tests, since a genuinely valid signature is now required.
     *
     * `k`/`n`/`mimeType` default to a valid trio and are only actually threaded through for Deposit/Inventory — silently
     * forced to `None` for Retrieval/Removal regardless of what's passed, since the domain requires them absent there.

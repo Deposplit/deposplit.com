@@ -88,18 +88,23 @@ class PhonyPhoneController @Inject() (
   }
 
   /** Rendered on demand rather than with the screen: generating it costs nothing here, but the same button on a real
-    * phone is what makes the code appear, and phon is a teaching tool before it is a convenience.
+    * phone is what makes the code appear, and phon is a teaching tool before it is a convenience. All frames come at
+    * once, and `phon.js` shows them in turn.
     */
   def qrImage() = Action { implicit request: Request[AnyContent] =>
     payload match
       case None            => Conflict
       case Some(qrPayload) =>
-        val bitMatrix = QRCodeWriter().encode(QrPayload.encode(qrPayload), BarcodeFormat.QR_CODE, 256, 256)
-        val image = MatrixToImageWriter.toBufferedImage(bitMatrix)
-        val bytes = java.io.ByteArrayOutputStream()
-        javax.imageio.ImageIO.write(image, "PNG", bytes)
-        val base64 = java.util.Base64.getEncoder.encodeToString(bytes.toByteArray)
-        Ok(s"""<img class="img-fluid" alt="" src="data:image/png;base64,$base64">""").as("text/html")
+        val images = QrFrames
+          .split(QrPayload.encode(qrPayload))
+          .map { frame =>
+            val bitMatrix = QRCodeWriter().encode(frame, BarcodeFormat.QR_CODE, 512, 512)
+            val image = MatrixToImageWriter.toBufferedImage(bitMatrix)
+            val bytes = java.io.ByteArrayOutputStream()
+            javax.imageio.ImageIO.write(image, "PNG", bytes)
+            java.util.Base64.getEncoder.encodeToString(bytes.toByteArray)
+          }
+        Ok(views.html.Phon.qrFrames(images))
   }
 
   def settings() = Action { implicit request: Request[AnyContent] =>

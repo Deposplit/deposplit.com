@@ -30,34 +30,33 @@ import java.util.Base64
   *
   * The relay never performs key agreement with it — like ciphertext, it only ever routes it as an opaque value (the
   * rotation push, see `KeyRotation`). A dedicated type, rather than reusing `PublicKey` (which is documented and used
-  * for signature verification), keeps the two key algorithms from being silently interchangeable at a call site despite
-  * sharing a byte length.
+  * for signature verification), keeps the two key algorithms from being silently interchangeable at a call site even if
+  * a suite ever gives them the same length.
   *
   * Not pinned to an exact length, because keys are variable-length by design: a future key-agreement algorithm will not
-  * share X25519's 32-byte key size, so only a generous sanity bound is enforced here. Exact-length validation against a
-  * known algorithm happens wherever a [[CipherSuite]] is actually asserted alongside the key (e.g.
+  * share X-Wing's 1,216-byte key size, so only a generous sanity bound is enforced here. Exact-length validation
+  * against a known algorithm happens wherever a [[CipherSuite]] is actually asserted alongside the key (e.g.
   * `KeyRotationsService`).
   */
-opaque type X25519Key = Array[Byte]
+opaque type EncKey = Array[Byte]
 
-object X25519Key:
-  // A sanity bound only, not algorithm-exact — see the type doc above. Not sized for any specific
-  // future algorithm; revisit once one is actually chosen.
-  private val MaxLength = 128
+object EncKey:
+  // A sanity bound only, not algorithm-exact — see the type doc above. Roomy enough for a hybrid built on ML-KEM-1024.
+  private val MaxLength = 4096
   private val decoder = Base64.getUrlDecoder
   private val encoder = Base64.getUrlEncoder.withoutPadding
 
-  def fromBase64Url(s: String): Either[String, X25519Key] =
+  def fromBase64Url(s: String): Either[String, EncKey] =
     try
       val bytes = decoder.decode(s)
       if bytes.isEmpty || bytes.length > MaxLength then Left(s"key-agreement public key must be 1..$MaxLength bytes")
       else Right(bytes)
     catch case _: IllegalArgumentException => Left(s"invalid base64url: $s")
 
-  def fromBytes(bytes: Array[Byte]): Either[String, X25519Key] =
+  def fromBytes(bytes: Array[Byte]): Either[String, EncKey] =
     if bytes.isEmpty || bytes.length > MaxLength then Left(s"key-agreement public key must be 1..$MaxLength bytes")
     else Right(bytes)
 
-  extension (k: X25519Key)
+  extension (k: EncKey)
     def toBase64Url: String = encoder.encodeToString(k)
     def toBytes: Array[Byte] = k

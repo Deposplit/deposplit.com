@@ -31,11 +31,12 @@ import driven_ports.ShareMetadataRepository
 import driven_ports.ShareRelay
 import driven_ports.ShareRelayResolver
 import driven_ports.ShareRepository
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator
+import org.bouncycastle.crypto.params.MLDSAKeyGenerationParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 import shamir.SecretSharing
 import value_objects.svo.*
 import value_objects.svo.MimeType
@@ -49,19 +50,19 @@ import java.util.UUID
   */
 private final case class TestKeyPair(publicKey: Array[Byte], privateKey: Array[Byte]):
   def sign(bytes: Array[Byte]): Array[Byte] =
-    val signer = Ed25519Signer()
-    signer.init(true, Ed25519PrivateKeyParameters(privateKey, 0))
+    val signer = MLDSASigner()
+    signer.init(true, MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, privateKey))
     signer.update(bytes, 0, bytes.length)
     signer.generateSignature()
 
 private object TestKeyPair:
   def generate(): TestKeyPair =
-    val gen = Ed25519KeyPairGenerator()
-    gen.init(Ed25519KeyGenerationParameters(SecureRandom()))
+    val gen = MLDSAKeyPairGenerator()
+    gen.init(MLDSAKeyGenerationParameters(SecureRandom(), MLDSAParameters.ml_dsa_65))
     val pair = gen.generateKeyPair()
     TestKeyPair(
-      pair.getPublic.asInstanceOf[Ed25519PublicKeyParameters].getEncoded,
-      pair.getPrivate.asInstanceOf[Ed25519PrivateKeyParameters].getEncoded
+      pair.getPublic.asInstanceOf[MLDSAPublicKeyParameters].getEncoded,
+      pair.getPrivate.asInstanceOf[MLDSAPrivateKeyParameters].getSeed
     )
 
 /** A genuinely mutable in-memory store (not no-ops) — the rotation-processing tests need to observe the effect of
@@ -311,7 +312,7 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     id = UUID.randomUUID(),
     pseudonym = "alice",
     verifyKey = aliceKeys.publicKey,
-    encKey = Array.fill(32)(0x01.toByte),
+    encKey = Array.fill(1216)(0x01.toByte),
     verificationLevel = VerificationLevel.VeryHigh,
     verifiedAt = None,
     addedAt = Instant.now()
@@ -765,8 +766,8 @@ class ShareServiceSignatureTests extends munit.FunSuite:
       oldVerifyKey: Array[Byte],
       recipientKey: Array[Byte],
       signer: TestKeyPair,
-      newVerifyKey: Array[Byte] = Array.fill(32)(0x0a.toByte),
-      newEncKey: Array[Byte] = Array.fill(32)(0x0b.toByte),
+      newVerifyKey: Array[Byte] = Array.fill(1952)(0x0a.toByte),
+      newEncKey: Array[Byte] = Array.fill(1216)(0x0b.toByte),
       newCipherSuite: CipherSuite = CipherSuite.current
   ): KeyRotation =
     val canon = PayloadCanonical.forRotation(recipientKey, newVerifyKey, newEncKey, newCipherSuite)
@@ -785,18 +786,18 @@ class ShareServiceSignatureTests extends munit.FunSuite:
   test("pushRotation signs with the current identity and pushes to the contact's relay") {
     val relay = FakeShareRelay()
     val (svc, bob, _, _, _, _) = newService(relay)
-    val newEd = Array.fill(32)(0x08.toByte)
-    val newX = Array.fill(32)(0x09.toByte)
+    val newVerifyKey = Array.fill(1952)(0x08.toByte)
+    val newEncKey = Array.fill(1216)(0x09.toByte)
 
-    svc.pushRotation(aliceContact.id, newEd, newX, CipherSuite.current)
+    svc.pushRotation(aliceContact.id, newVerifyKey, newEncKey, CipherSuite.current)
 
     assertEquals(relay.pushedRotations.size, 1)
     val pushed = relay.pushedRotations.head
     assert(pushed.recipientKey.sameElements(aliceContact.verifyKey))
-    assert(pushed.newVerifyKey.sameElements(newEd))
-    assert(pushed.newEncKey.sameElements(newX))
+    assert(pushed.newVerifyKey.sameElements(newVerifyKey))
+    assert(pushed.newEncKey.sameElements(newEncKey))
     assertEquals(pushed.newCipherSuite, CipherSuite.current)
-    val canon = PayloadCanonical.forRotation(aliceContact.verifyKey, newEd, newX, CipherSuite.current)
+    val canon = PayloadCanonical.forRotation(aliceContact.verifyKey, newVerifyKey, newEncKey, CipherSuite.current)
     assert(bob.verify(canon, pushed.signature, bob.verifyKey().get))
   }
 
@@ -805,7 +806,12 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     val (svc, _, _, _, _, _) = newService(relay)
 
     intercept[IllegalStateException] {
-      svc.pushRotation(UUID.randomUUID(), Array.fill(32)(0x01.toByte), Array.fill(32)(0x02.toByte), CipherSuite.current)
+      svc.pushRotation(
+        UUID.randomUUID(),
+        Array.fill(1952)(0x01.toByte),
+        Array.fill(1216)(0x02.toByte),
+        CipherSuite.current
+      )
     }
   }
 
@@ -813,17 +819,17 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     val relay = FakeShareRelay()
     // aliceContact starts at VeryHigh.
     val (svc, bob, _, contactRepo, _, _) = newService(relay)
-    val newEd = Array.fill(32)(0x0c.toByte)
-    val newX = Array.fill(32)(0x0d.toByte)
-    val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey().get, aliceKeys, newEd, newX)
+    val newVerifyKey = Array.fill(1952)(0x0c.toByte)
+    val newEncKey = Array.fill(1216)(0x0d.toByte)
+    val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey().get, aliceKeys, newVerifyKey, newEncKey)
     relay.rotationsToReturn = List(notice)
 
     svc.syncInbox()
 
     val updated = contactRepo.getById(aliceContact.id).getOrElse(fail("contact missing"))
     assertEquals(updated.id, aliceContact.id) // updated in place, contactId preserved
-    assert(updated.verifyKey.sameElements(newEd))
-    assert(updated.encKey.sameElements(newX))
+    assert(updated.verifyKey.sameElements(newVerifyKey))
+    assert(updated.encKey.sameElements(newEncKey))
     assertEquals(updated.verificationLevel, VerificationLevel.Low)
     // The notice's cipherSuite is threaded through to the updated contact record.
     assertEquals(updated.cipherSuite, notice.newCipherSuite)
@@ -991,7 +997,7 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     ShareRequest(
       id = id,
       secretId = secretId,
-      senderKey = Array.fill(32)(0x05.toByte),
+      senderKey = Array.fill(1952)(0x05.toByte),
       recipientKey = recipientKey,
       sealedLabel = "test secret".getBytes("UTF-8"),
       secretCreatedAt = Instant.now(),
@@ -1122,9 +1128,9 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     val relay = FakeShareRelay()
     val revokedAliceContact = aliceContact.copy(revokedVerifyKeys = List(aliceKeys.publicKey))
     val (svc, bob, _, contactRepo, _, conflictRepo) = newService(relay, contacts = List(revokedAliceContact))
-    val newEd = Array.fill(32)(0x0e.toByte)
-    val newX = Array.fill(32)(0x0f.toByte)
-    val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey().get, aliceKeys, newEd, newX)
+    val newVerifyKey = Array.fill(1952)(0x0e.toByte)
+    val newEncKey = Array.fill(1216)(0x0f.toByte)
+    val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey().get, aliceKeys, newVerifyKey, newEncKey)
     relay.rotationsToReturn = List(notice)
 
     svc.syncInbox()
@@ -1137,8 +1143,8 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     val conflicts = conflictRepo.getAll()
     assertEquals(conflicts.size, 1)
     assertEquals(conflicts.head.contactId, revokedAliceContact.id)
-    assert(conflicts.head.newVerifyKey.sameElements(newEd))
-    assert(conflicts.head.newEncKey.sameElements(newX))
+    assert(conflicts.head.newVerifyKey.sameElements(newVerifyKey))
+    assert(conflicts.head.newEncKey.sameElements(newEncKey))
     // The relay notice is consumed either way — the local KeyConflict record is now the durable copy.
     assertEquals(relay.deletedRotationIds, List(notice.id))
   }
@@ -1146,16 +1152,16 @@ class ShareServiceSignatureTests extends munit.FunSuite:
   test("syncInbox still auto-accepts a non-revoked rotation") {
     val relay = FakeShareRelay()
     // Some unrelated historical key, not the one this notice claims continuity from.
-    val contactWithUnrelatedRevocation = aliceContact.copy(revokedVerifyKeys = List(Array.fill(32)(0x99.toByte)))
+    val contactWithUnrelatedRevocation = aliceContact.copy(revokedVerifyKeys = List(Array.fill(1952)(0x99.toByte)))
     val (svc, bob, _, contactRepo, _, conflictRepo) =
       newService(relay, contacts = List(contactWithUnrelatedRevocation))
-    val newEd = Array.fill(32)(0x10.toByte)
-    val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey().get, aliceKeys, newEd)
+    val newVerifyKey = Array.fill(1952)(0x10.toByte)
+    val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey().get, aliceKeys, newVerifyKey)
     relay.rotationsToReturn = List(notice)
 
     svc.syncInbox()
 
-    assert(contactRepo.getById(aliceContact.id).exists(_.verifyKey.sameElements(newEd)))
+    assert(contactRepo.getById(aliceContact.id).exists(_.verifyKey.sameElements(newVerifyKey)))
     assert(conflictRepo.getAll().isEmpty)
   }
 
@@ -1166,8 +1172,8 @@ class ShareServiceSignatureTests extends munit.FunSuite:
       id = UUID.randomUUID(),
       contactId = aliceContact.id,
       oldVerifyKey = aliceKeys.publicKey,
-      newVerifyKey = Array.fill(32)(0x01.toByte),
-      newEncKey = Array.fill(32)(0x02.toByte),
+      newVerifyKey = Array.fill(1952)(0x01.toByte),
+      newEncKey = Array.fill(1216)(0x02.toByte),
       detectedAt = Instant.now()
     )
     conflictRepo.save(conflict)
@@ -1613,7 +1619,7 @@ class ShareServiceSignatureTests extends munit.FunSuite:
       id = UUID.randomUUID(),
       pseudonym = pseudonym,
       verifyKey = keys.publicKey,
-      encKey = Array.fill(32)(0x09.toByte),
+      encKey = Array.fill(1216)(0x09.toByte),
       verificationLevel = VerificationLevel.VeryHigh,
       verifiedAt = None,
       addedAt = Instant.now()
@@ -1898,7 +1904,7 @@ class ShareServiceSignatureTests extends munit.FunSuite:
       id = UUID.randomUUID(),
       pseudonym = "charlie",
       verifyKey = charlieKeys.publicKey,
-      encKey = Array.fill(32)(0x02.toByte),
+      encKey = Array.fill(1216)(0x02.toByte),
       verificationLevel = VerificationLevel.VeryHigh,
       verifiedAt = None,
       addedAt = Instant.now()
@@ -1958,7 +1964,7 @@ class ShareServiceSignatureTests extends munit.FunSuite:
     val identityStore = InMemoryForgettableIdentityStore()
     val bobIdentity = IdentityService(identityStore)
     bobIdentity.register("bob")
-    // Alice signs with the fixture keypair but agrees with her real X25519 key — the two keypairs are independent,
+    // Alice signs with the fixture keypair but agrees with her real encryption key — the two keypairs are independent,
     // exactly as they are in production.
     val alice = aliceContact.copy(encKey = aliceIdentity.encKey().get)
     val relay = FakeShareRelay()
@@ -2046,7 +2052,7 @@ class ShareServiceSignatureTests extends munit.FunSuite:
       id = UUID.randomUUID(),
       pseudonym = "charlie",
       verifyKey = charlieKeys.publicKey,
-      encKey = Array.fill(32)(0x02.toByte),
+      encKey = Array.fill(1216)(0x02.toByte),
       verificationLevel = VerificationLevel.VeryHigh,
       verifiedAt = None,
       addedAt = Instant.now(),

@@ -41,8 +41,8 @@ class AnormKeyRotationRepository @Inject() (db: Database) extends KeyRotationRep
   private def parseKey(bytes: Array[Byte]): PublicKey =
     PublicKey.fromBytes(bytes).getOrElse(sys.error(s"corrupt public key in DB (${bytes.length} bytes)"))
 
-  private def parseX25519Key(bytes: Array[Byte]): X25519Key =
-    X25519Key.fromBytes(bytes).getOrElse(sys.error(s"corrupt X25519 key in DB (${bytes.length} bytes)"))
+  private def parseEncKey(bytes: Array[Byte]): EncKey =
+    EncKey.fromBytes(bytes).getOrElse(sys.error(s"corrupt encryption key in DB (${bytes.length} bytes)"))
 
   private def parseSignature(bytes: Array[Byte]): Signature =
     Signature.fromBytes(bytes).getOrElse(sys.error(s"corrupt signature in DB (${bytes.length} bytes)"))
@@ -64,7 +64,7 @@ class AnormKeyRotationRepository @Inject() (db: Database) extends KeyRotationRep
           oldVerifyKey = parseKey(oldVerify),
           recipientKey = parseKey(rk),
           newVerifyKey = parseKey(newVerify),
-          newEncKey = parseX25519Key(newEnc),
+          newEncKey = parseEncKey(newEnc),
           newCipherSuite = parseCipherSuite(suite),
           signature = parseSignature(sig),
           createdAt = createdAt
@@ -75,14 +75,16 @@ class AnormKeyRotationRepository @Inject() (db: Database) extends KeyRotationRep
     db.withConnection { implicit conn =>
       SQL("""
         INSERT INTO key_rotations
-          (id, old_verify_key, recipient_key, new_verify_key, new_enc_key, new_cipher_suite, signature, created_at)
+          (id, old_verify_key, recipient_key, recipient_key_hash, new_verify_key, new_enc_key, new_cipher_suite, signature,
+           created_at)
         VALUES
-          ({id}::uuid, {oldVerify}, {rk}, {newVerify}, {newEnc}, {suite}, {sig}, {createdAt})
+          ({id}::uuid, {oldVerify}, {rk}, {rkHash}, {newVerify}, {newEnc}, {suite}, {sig}, {createdAt})
       """)
         .on(
           "id" -> rotation.id.toString,
           "oldVerify" -> rotation.oldVerifyKey.toBytes,
           "rk" -> rotation.recipientKey.toBytes,
+          "rkHash" -> KeyHash.of(rotation.recipientKey),
           "newVerify" -> rotation.newVerifyKey.toBytes,
           "newEnc" -> rotation.newEncKey.toBytes,
           "suite" -> rotation.newCipherSuite.wireValue,
@@ -101,8 +103,8 @@ class AnormKeyRotationRepository @Inject() (db: Database) extends KeyRotationRep
 
   override def getRotationsForRecipient(recipientKey: PublicKey): Seq[KeyRotation] =
     db.withConnection { implicit conn =>
-      SQL("SELECT * FROM key_rotations WHERE recipient_key = {rk}")
-        .on("rk" -> recipientKey.toBytes)
+      SQL("SELECT * FROM key_rotations WHERE recipient_key_hash = {rkHash}")
+        .on("rkHash" -> KeyHash.of(recipientKey))
         .as(rotationParser.*)
     }
 

@@ -46,7 +46,7 @@ case class KeyRotation(
     oldVerifyKey: PublicKey,
     recipientKey: PublicKey,
     newVerifyKey: PublicKey,
-    newEncKey: X25519Key,
+    newEncKey: EncKey,
     newCipherSuite: CipherSuite,
     signature: Signature,
     createdAt: Instant

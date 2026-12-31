@@ -34,7 +34,7 @@ import value_objects.Signature
 
 import java.security.MessageDigest
 
-/** Verifies the three Ed25519 auth headers on every API request.
+/** Verifies the three auth headers on every API request.
   *
   * The canonical signing string is:
   * {{{

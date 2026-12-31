@@ -25,10 +25,15 @@
 package driving_adapters
 
 import driven_ports.ForgettableIdentityStore
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import org.bouncycastle.pqc.crypto.xwing.XWingPrivateKeyParameters
+import value_objects.svo.CipherSuite
 import value_objects.svo.KeyPairMaterial
 import value_objects.svo.TransportSuite
 import value_objects.svo.UnsupportedTransportSuiteException
+
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.HexFormat
 
 /** In-memory ForgettableIdentityStore — no file I/O needed for these tests. */
 class InMemoryForgettableIdentityStore extends ForgettableIdentityStore:
@@ -112,6 +117,23 @@ class IdentityServiceVerifyTests extends munit.FunSuite:
     assert(!bob.verify(message, sig, bob.verifyKey().get))
   }
 
+  test("signing the same message twice gives two signatures, and both verify") {
+    val alice = newIdentity()
+    val message = "hello deposplit".getBytes("UTF-8")
+    val (first, second) = (alice.sign(message), alice.sign(message))
+    assert(!first.sameElements(second))
+    assert(alice.verify(message, first, alice.verifyKey().get))
+    assert(alice.verify(message, second, alice.verifyKey().get))
+  }
+
+  test("a generated identity has the current suite's key lengths, and private keys that are 32-byte seeds") {
+    val material = newIdentity().generateNewKeyPair()
+    assertEquals(material.verifyKey.length, CipherSuite.current.verifyKeyLength)
+    assertEquals(material.encKey.length, CipherSuite.current.encKeyLength)
+    assertEquals(material.signKey.length, 32)
+    assertEquals(material.decKey.length, 32)
+  }
+
   // ---------------------------------------------------------------------------
   // generateNewKeyPair() / activateKeyPair() — the identity-regeneration trigger
   // ---------------------------------------------------------------------------
@@ -185,15 +207,15 @@ class IdentityServiceVerifyTests extends munit.FunSuite:
     intercept[Exception](alice.decrypt(box))
   }
 
-  test("a box is the tag, the encapsulated key and the ciphertext, with a fresh ephemeral key each time") {
+  test("a box is the tag, the encapsulated key and the ciphertext, with a fresh encapsulation each time") {
     val alice = newIdentity()
     val bob = newIdentity()
     val plaintext = "shhh".getBytes("UTF-8")
     val first = alice.encrypt(plaintext, bob.encKey().get)
     val second = alice.encrypt(plaintext, bob.encKey().get)
 
-    assertEquals(first.length, 1 + 32 + plaintext.length + 16)
-    assert(!first.slice(1, 33).sameElements(second.slice(1, 33)))
+    assertEquals(first.length, 1 + 1120 + plaintext.length + 16)
+    assert(!first.slice(1, 1121).sameElements(second.slice(1, 1121)))
   }
 
   test("registering a fresh identity drops the retained key") {
@@ -249,6 +271,15 @@ class IdentityServiceVerifyTests extends munit.FunSuite:
     }
   }
 
+  test("decrypt throws UnsupportedTransportSuiteException for a box of the retired X25519 construction") {
+    val bob = newIdentity()
+    val retired = Array(2.toByte) ++ Array.fill(32 + 4 + 16)(0x01.toByte)
+
+    intercept[UnsupportedTransportSuiteException] {
+      bob.decrypt(retired)
+    }
+  }
+
   test("decrypt throws UnsupportedTransportSuiteException for empty ciphertext") {
     val alice = newIdentity()
     val bob = newIdentity()
@@ -297,27 +328,54 @@ class IdentityServiceVerifyTests extends munit.FunSuite:
     assertEquals(alice.openLabel(sealedToAlicesOldKey), "passport")
   }
 
-  // Cross-platform box vectors — the same four boxes, sealed once by CryptoKit and once by BouncyCastle to one fixed
-  // recipient key, are opened by iOS, Android and phon alike. HPKE draws a fresh ephemeral key per box, so a box cannot
-  // be reproduced byte for byte; what each platform proves is that it opens what the other library sealed. Identical
-  // fixtures are checked into iOS's IdentityServiceVerifyTests.swift and Android's IdentityServiceVerifyTest.kt.
+  // Cross-platform box vectors — the same two boxes, sealed once by BouncyCastle to one fixed recipient key, are opened by
+  // iOS, Android and phon alike. HPKE encapsulates afresh for every box, so a box cannot be reproduced byte for byte;
+  // what each platform proves is that it opens what was sealed elsewhere, which on iOS means by the other library.
+  // Identical fixtures are checked into iOS's IdentityServiceVerifyTests.swift and Android's
+  // IdentityServiceVerifyTest.kt.
 
-  private def hex(s: String): Array[Byte] = s.grouped(2).map(Integer.parseInt(_, 16).toByte).toArray
+  // The MIME decoder skips the line breaks and the indentation.
+  private def base64(s: String): Array[Byte] = Base64.getMimeDecoder.decode(s)
 
   private val vectorRecipientDecKey = Array.tabulate[Byte](32)(i => (0x20 + i).toByte)
-  private val vectorRecipientEncKey = hex("358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254")
-  private val cryptoKitShareBox = hex(
-    "028645dabe9fc9135324fc4b60c60d562a5b91cbba3a4e7767363138c411154465cfaff103793c5427240d1c797a5c7f3019b453158117d32c409c073aa86d828ce754b2"
-  )
-  private val cryptoKitLabelBox = hex(
-    "02182112460138f7f6314a553918a4f46d85148ccd8a7ab322c0cb2eb34ac97f528f0673b03dac84898ee14fbc6cff3c2318acb1fe4ef3d036a797f294ce8cef4274"
-  )
-  private val bouncyCastleShareBox = hex(
-    "02b09f312abb31cbf78fc7c41f3912006d25d966d2be78a376bd388cdd30e685446a75dadf1450dade7e955dd6879fa1e9fd1aa7e62e721912fa5bcec7854e7397b80767"
-  )
-  private val bouncyCastleLabelBox = hex(
-    "02e859635cccd28e42b3f26bfacdf98db69242fd81c5faa67dec62de46714b270f48bdce7f66c707226e73396b84cb1d9fa4e5b9cf7b008df9fed2163a14f8be83fc"
-  )
+  private val vectorRecipientEncKey = XWingPrivateKeyParameters(vectorRecipientDecKey).getPublicKeyParameters.getEncoded
+  private val vectorRecipientEncKeySha256 = "a1f324bc0701f1234fbba7b11901023b3644f3bb8c6eb4ee4368d7e859eb6228"
+  private val bouncyCastleShareBox = base64("""
+    A7HyZ+5ylSC5TW9t0y4FqHZcAdHe7+b8w09Mkm9GhzBgRa7dzRHubp6mel1TSMmuXvFlM98lbHjCUyuZCwfM+w5YXWfZbAPdwVfI
+    +fs+ffCMU6TIak12f4qkXlzc8VwKg2XOhRkqQ254GFr6/zByeVi+yhpgPIQNHmk0tdCqrBOHyTVhLNsZF6a5mghJJHLuGDljoQmv
+    rxvUETR9Qil+PuCHnRPYQJC8vpfLo4+9QmdVYSSm90nAM+6f//szQZ1cMKMImCSLPjFtRrykugHFUmYuosBrNUaGHXC2V0biki8i
+    ZfuWJUfYzHbcnglWO/o7Jyij5V+C+V2GPAKjqYDNT764K3s5d8hWFJ3lICtp/2rZ8k/QYbZPjmJcQKhHTbziscVXUmpnQX/3z/xM
+    N8Jmv2M4TjT8hrqjjo0LhuxWyHCDLydin1clUz/m5ePhkk1Am/qA43wdvlpRJFmjL5u9paIPNuTd+u+2a/Cl/gy7PohTJlPbSX3E
+    /FG1RhN/vsHSGwfK17OZOh1MvniZFNKY7NGhP58Z5kxd0C6v3Ofe7mOG3xhBqQG/OpP/v+hftI7JxIn9CetGm+viYCmC0vmzV+dr
+    ftxtB1K68yAZVx6yR4ifr9CL2vvJ4QQFtIp7Z97jJf4+7nmSLgqY5y0+IqFNh7XgffkGG5IQBUrhiNk3fps29BJLI3BmriPKr56b
+    /K6pnpYBm4eeJ/cCXkazGt6Ou7gcCJCDkM/R2fmOZ2vx7YHuxnrTCAZWxaymRnZ1uHnB4SJEtkfXw17Gjkyw1eUHPe6C7wZxGiU7
+    eqO6QR8INcUzN46IR1B+xpZ79Rq+pK7jJS2inY1zPOq8eaT54ZLT8rYEJDae6/GiK74uhDIW0zwUjZwzaRHQQWYLHloIL5dQRUf3
+    sCA+8LGUCPerR3z8QjsmFxKax76ZKgnjay1O5SC/b2Uacieyin6dCp201gaeFoebfmM5R5uIwALEGP+Yn0MnuQULO9dWzEibZe0D
+    v8s7yp4xOXp+nfHQUlMlCm8uOmUL3rOcWglnwe1lELxJtPt0A/VVnUXU6+F8gLNUaeqRlxX8ckCroCOP0e+LhI16ZEMDSSyMn5sF
+    doMq8JfCuwsMSEYUMaX5siUDeaDzYUBqSHiUuYlMKXrovGsWLu+oZeE3+p2/PzIgVjU4X/aAMihQQZUKAk6eNbK8UvYPctT8HZXW
+    lZP3yR4AmRvHXKCfOs7LCo/Mm7lh7eJpuSgZk15sFNwg5fq4bRITUe3wsSJOK83lIL7KwpS8asf0BV7msp/GlGvc3Ahx2NnMe5bm
+    4bryni1GVeZnoQ+ZfXmvR3DScc8A2yJZ83wTqsIwwU5Mf6afxFVCeOD/ar35r7qsAHedeP6MQoEDwABJ+oDEr+Hc9PSdpDZH2nH3
+    bz3z/jwhpcX/4LWl2RpU83wQ+nM6K383rMC8hmMv026iWISbNuK3CjIYv23tqVBZpxSfxoctF3wRljcQnHj1evprYGDX7h+AU4cQ
+    YkI5u85smPVI4bCwYR6TSceU4Dc0Vl4bGqxLVkHJVQ==
+  """)
+  private val bouncyCastleLabelBox = base64("""
+    AzM7wvqKccyScSWF9WYO3G4AWBD46lYQfEmp2Ijq49eUUhkRKiT30L2wMJJ2OjtGfuJ5tOFRyydveubk0Es08KXr5gKuvIQoa9JQ
+    As4cDQwlfUXiwX8aO2Esd6FrDhStwQsBzwsXiRIOwSLSwf0XqNElt7rZMaZFF7VqsWk7MFnAWXdcnjR+gV0Lo4r89JVlYhURkXqM
+    Q7W9p4Jki6a4N3MRlZ6N+3SWWuF5oXRohe/4UaHdBMwI3EBJbkaAZ5eCskYxf08JchBGAj1xQN3JOS8KJ5eWy/Xohy8egzDMqNCL
+    jOgW+XVIqf68DFQOQEo5lokL74trnYxvJWvwiTiA/MyDIuUpNPme8OZr+iC76nu9yXyD5TW8N3djMzV2LwuN+qsYHBAwznOOWLJc
+    Pzn9LbS+/RyURYCSe5wByfzSyV+hvIjfX2DW2IQ7R6nhv4WKKDn0CKfIDFA8odNVElKP74FmaG9GvNlQLDLtNhdmD/JkNie4pxo4
+    IffCZW04dfmAPp9lQa0MKiUlwdedxyQrhgiTRwSeOdudOOvX5EUvT1ID01jnNp0eqkBazRbravyJ+D8rc82i/SedQp8B/qVdWYgq
+    mPkQ00nPffDgkqa69StCx01OR1oIBaHjzFM8/liqmO5+XI9nnPif+qDbkl2+QqF26TwoOxeWp16dEEbS2CIbSW8rooUZHpYDR2XB
+    uQurOMLDXycyOGjCr0mc7hUDWMjiI2LBpOYauZ29D/hzE2UJAwVWRUUX12chByq6L5U+4ne93YRuqnEingNGXxogc8ffU1ZkvoIH
+    dZ888nDx7Q4MYxrovVksspBDBhr15N82cLqiuqV7udorEE8EIPphjq4FZQaNXlXsngoF52Ex2fEb98jBmHPnMuFgmuB6eC1RoVBP
+    CLK5/RoMc9HUIEZp1bWXsBshqCaTveDNrDP0cQLXEyKbCWICe++msp46a/XpDlJcgLVS6tpq/2oFx3VVObzXAu9eAWzsMJzN7+Fn
+    RYmDngOXYZp7dhbiJNA45ApYz1dc97R0lY9MwiKu2JYFsBkks3njt7BFk9BeMgz8ACJE7g685jdunAe6KUwuEk7tGNZFPNWrlmyv
+    fP3zAPA/DE79e7agFaO1hZGEyKIxBYwBYSgfabLSTvEYnqmS8aqYBQns/GA7IQqJEqgrfMgjGsYhNCHDppiNwGPuHaVC8H9ZwEY9
+    z748uAkm/PbeuPon4sR+X81yhiE7f+NUUyrp5Qt4K2HJYa4Vox76AflQmrtlz4jHmx+K5AM94AFyHl4OPJ1crdQnFnwcQuiH2L4p
+    /RNtjb6LZR/HpzkeSF4WMHGNZcor9DGJTrgei4PTTo+HIaetKxt/j6VatWbI1r5FiGcL7wIi9qRbwC5a22qZfp75EUeOhBcyQ4Ha
+    cEeKNiBfzg3pjjBz20FXIVZGfevrtmDGdypN2qVW0Xdng4p1IacycAmB3aLHC+e9LLrlx/jul3KvOpC19AJkTpZ1+ImCxFLoKOdu
+    5iEe1rzydQtinNW6XM6MgCsp6Ga634W3ZFY2ef4=
+  """)
 
   private def vectorRecipient(): IdentityService =
     val recipient = newIdentity()
@@ -328,14 +386,8 @@ class IdentityServiceVerifyTests extends munit.FunSuite:
     recipient
 
   test("the fixed recipient key derives the fixed public key") {
-    val derived = X25519PrivateKeyParameters(vectorRecipientDecKey, 0).generatePublicKey().getEncoded
-    assert(derived.sameElements(vectorRecipientEncKey))
-  }
-
-  test("the CryptoKit vector boxes open") {
-    val recipient = vectorRecipient()
-    assertEquals(String(recipient.decrypt(cryptoKitShareBox), "UTF-8"), "a share of a secret")
-    assertEquals(recipient.openLabel(cryptoKitLabelBox), "Bitcoin seed 🔑")
+    val digest = MessageDigest.getInstance("SHA-256").digest(vectorRecipientEncKey)
+    assertEquals(HexFormat.of.formatHex(digest), vectorRecipientEncKeySha256)
   }
 
   test("the BouncyCastle vector boxes open") {

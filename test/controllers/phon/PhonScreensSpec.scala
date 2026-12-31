@@ -91,8 +91,8 @@ class PhonScreensSpec extends PlaySpec {
       FakeRequest(POST, "/phonyPhone/contacts")
         .withFormUrlEncodedBody(
           "pseudonym" -> pseudonym,
-          "verifyKey" -> QrPayload.encodeKey(Array.fill(32)(seed.toByte)),
-          "encKey" -> QrPayload.encodeKey(Array.fill(32)((seed + 1).toByte)),
+          "verifyKey" -> QrPayload.encodeKey(Array.fill(1952)(seed.toByte)),
+          "encKey" -> QrPayload.encodeKey(Array.fill(1216)((seed + 1).toByte)),
           "verificationLevel" -> "High"
         )
         .withCSRFToken
@@ -323,8 +323,8 @@ class PhonScreensSpec extends PlaySpec {
           FakeRequest(POST, "/phonyPhone/contacts")
             .withFormUrlEncodedBody(
               "pseudonym" -> "Bob",
-              "verifyKey" -> QrPayload.encodeKey(Array.fill(32)(1.toByte)),
-              "encKey" -> QrPayload.encodeKey(Array.fill(32)(2.toByte)),
+              "verifyKey" -> QrPayload.encodeKey(Array.fill(1952)(1.toByte)),
+              "encKey" -> QrPayload.encodeKey(Array.fill(1216)(2.toByte)),
               "verificationLevel" -> "High",
               "relayBaseUrl" -> "172.22.114.13:9000"
             )

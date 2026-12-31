@@ -54,8 +54,8 @@ enum ShareRequestState:
 
 /** Flat mirror of the relay's ShareRequest — every request type uses the same structure.
   *
-  * `senderSignature`/`recipientSignature` are Ed25519 signatures over `PayloadCanonical`'s byte constructions,
-  * independent of the transport-auth signature — see `PayloadCanonical` for why.
+  * `senderSignature`/`recipientSignature` are signatures over `PayloadCanonical`'s byte constructions, independent of
+  * the transport-auth signature — see `PayloadCanonical` for why.
   */
 case class ShareRequest(
     id: UUID,
@@ -89,7 +89,7 @@ case class ShareRequest(
 case class ShareMetadata(
     id: UUID, // Deposit request ID
     secretId: UUID,
-    // The holder's stable local contact id — not their Ed25519 key — so this record survives a
+    // The holder's stable local contact id — not their verify key — so this record survives a
     // holder key rotation/recovery.
     contactId: UUID,
     // The last time this holder proved custody (relay-observed pickup, a retrieve

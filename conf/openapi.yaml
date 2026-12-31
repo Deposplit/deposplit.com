@@ -107,11 +107,12 @@ info:
 
     The QR code / share link carries both keys plus the cipher suite they use (see `CipherSuite`):
     - **Verify key** — used for API authentication and as the routing identity on the server
-      (Ed25519, for the current cipher suite `ed25519+x25519-v1`)
+      (ML-DSA-65, for the current cipher suite `mldsa65+xwing-v1`)
     - **Encryption key** — used by the sender to encrypt shares client-side
-      (X25519+HKDF-SHA-256+ChaCha20-Poly1305, for the current cipher suite)
+      (HPKE with X-Wing, HKDF-SHA-256 and ChaCha20-Poly1305, for the current cipher suite)
 
-    The server never sees encryption keys.
+    The server sees an encryption key only in a rotation notice (`newEncKey`), which it routes
+    without using.
 
     ## Unified consent model
 
@@ -150,12 +151,12 @@ servers:
   - url: https://api.deposplit.com
 
 security:
-  - ed25519Auth: []
+  - signatureAuth: []
 
 components:
 
   securitySchemes:
-    ed25519Auth:
+    signatureAuth:
       type: apiKey
       in: header
       name: X-Deposplit-Signature
@@ -173,14 +174,14 @@ components:
     PublicKey:
       type: string
       description: >
-        Base64url-encoded signing-algorithm public key (32 bytes, no padding, for the current
-        cipher suite `ed25519+x25519-v1` — see `CipherSuite`) — used for API authentication and as
+        Base64url-encoded signing-algorithm public key (1,952 bytes, no padding, for the current
+        cipher suite `mldsa65+xwing-v1` — see `CipherSuite`) — used for API authentication and as
         the routing identity. Not pinned to an exact length; a future cipher suite may use a
         different key size.
 
     CipherSuite:
       type: string
-      enum: [ed25519+x25519-v1]
+      enum: [mldsa65+xwing-v1]
       description: >
         The matched pairing of signing algorithm + key-agreement algorithm an identity currently
         uses. One value exists
@@ -362,11 +363,11 @@ components:
             Base64url digital signature by the caller over this request's canonical bytes —
             see "Payload signatures" above. Returns `400` if it doesn't verify.
 
-    X25519PublicKey:
+    EncKey:
       type: string
       description: >
-        Base64url-encoded key-agreement public key (32 bytes, no padding, for the current cipher
-        suite `ed25519+x25519-v1` — see `CipherSuite`), used for share encryption client-side. The
+        Base64url-encoded key-agreement public key (1,216 bytes, no padding, for the current cipher
+        suite `mldsa65+xwing-v1` — see `CipherSuite`), used for share encryption client-side. The
         Web app/service never performs key agreement with it — it only ever routes it opaquely,
         same as ciphertext. Not pinned to an exact length; a future cipher suite may use a
         different key size.
@@ -392,7 +393,7 @@ components:
         newVerifyKey:
           $ref: '#/components/schemas/PublicKey'
         newEncKey:
-          $ref: '#/components/schemas/X25519PublicKey'
+          $ref: '#/components/schemas/EncKey'
         newCipherSuite:
           $ref: '#/components/schemas/CipherSuite'
         signature:
@@ -416,7 +417,7 @@ components:
         newVerifyKey:
           $ref: '#/components/schemas/PublicKey'
         newEncKey:
-          $ref: '#/components/schemas/X25519PublicKey'
+          $ref: '#/components/schemas/EncKey'
         newCipherSuite:
           $ref: '#/components/schemas/CipherSuite'
         signature:

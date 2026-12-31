@@ -24,11 +24,13 @@
 
 package value_objects.svo
 
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 
+import java.security.MessageDigest
 import java.time.Instant
-import java.util.Base64
+import java.util.HexFormat
 import java.util.UUID
 
 /** phon's copy of the cross-platform interop vector for `PayloadCanonical` — the fourth independent implementation of
@@ -37,10 +39,12 @@ import java.util.UUID
   * The fixed inputs, keypair and expected outputs below are the same ones checked into
   * `hexagons/relay/src/test/scala/value_objects/PayloadCanonicalVectorTests.scala`,
   * `Android/hexagon/src/test/kotlin/com/deposplit/value_objects/PayloadCanonicalVectorTest.kt` and
-  * `iOS/hexagon/Tests/PayloadCanonicalVectorTests.swift`. All four must produce byte-identical canonical bytes and the
-  * same signature for the same 32-byte private key seed. `ShareServiceSignatureTests` exercises these constructions
-  * structurally — signatures made here round-trip here — which is exactly the check that cannot notice phon drifting
-  * away from the other three in lockstep with itself.
+  * `iOS/hexagon/Tests/PayloadCanonicalVectorTests.swift`. All four must produce byte-identical canonical bytes, and the
+  * three on BouncyCastle the same signature for the same 32-byte private key seed. A public key is 1,952 bytes and a
+  * signature 3,309, so both are pinned by their SHA-256 here, and iOS alone carries the signatures in full. They are
+  * signed in ML-DSA's deterministic mode, which only these vectors use. `ShareServiceSignatureTests` exercises these
+  * constructions structurally — signatures made here round-trip here — which is exactly the check that cannot notice
+  * phon drifting away from the other three in lockstep with itself.
   *
   * This is a port rather than a copy: phon's `PayloadCanonical` takes `UUID`/`Array[Byte]`/`String` where the relay's
   * takes `SecretId`/`PublicKey`/`Label`. The bytes it must produce are identical regardless.
@@ -51,21 +55,23 @@ import java.util.UUID
   */
 class PayloadCanonicalVectorTests extends munit.FunSuite:
 
-  private val b64url = Base64.getUrlEncoder.withoutPadding
-
   // Private key seed: bytes 0x00..0x1f. Not a real identity — a fixed, reproducible fixture.
   private val privateKeySeed: Array[Byte] = (0 until 32).map(_.toByte).toArray
-  private val expectedPublicKeyBase64Url = "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+  private val expectedPublicKeySha256 = "d666806e11cee19a7c989f7445f90dd419cf4d2d51db8c0fdb4c0f0a542238c9"
 
-  private def sign(canon: Array[Byte]): String =
-    val signer = Ed25519Signer()
-    signer.init(true, Ed25519PrivateKeyParameters(privateKeySeed, 0))
+  private val privateKey = MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, privateKeySeed)
+
+  private def sha256(bytes: Array[Byte]): String =
+    HexFormat.of.formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+  private def signatureSha256(canon: Array[Byte]): String =
+    val signer = MLDSASigner()
+    signer.init(true, privateKey)
     signer.update(canon, 0, canon.length)
-    b64url.encodeToString(signer.generateSignature())
+    sha256(signer.generateSignature())
 
   test("the fixed seed derives the fixed public key") {
-    val pubKey = Ed25519PrivateKeyParameters(privateKeySeed, 0).generatePublicKey()
-    assertEquals(b64url.encodeToString(pubKey.getEncoded), expectedPublicKeyBase64Url)
+    assertEquals(sha256(privateKey.getPublicKeyParameters.getEncoded), expectedPublicKeySha256)
   }
 
   // ---------------------------------------------------------------------------
@@ -83,8 +89,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   private val k = Some(2)
   private val n = Some(3)
   private val mimeType = Some(MimeType("text/plain"))
-  private val expectedSignatureBase64Url =
-    "9E9otlaDVTPp1kcFbjfffN9ycBws7kuU1LaIMmBZQQ8ydtiLIJB8y_zptry8J1M9CN2OdoRiJazdY_nKFiJuBQ"
+  private val expectedSignatureSha256 = "c7cfbe39702d52857e69c6536b494e682ffdd92d36aa05d1a2d48d2f15926961"
 
   private def openCanonical(): Array[Byte] =
     PayloadCanonical.forOpen(
@@ -106,15 +111,14 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   }
 
   test("signing the canonical bytes with the fixed seed reproduces the fixed signature") {
-    assertEquals(sign(openCanonical()), expectedSignatureBase64Url)
+    assertEquals(signatureSha256(openCanonical()), expectedSignatureSha256)
   }
 
   // ---------------------------------------------------------------------------
   // forOpen for a withdrawal — every optional field absent, so four trailing empty lines.
   // ---------------------------------------------------------------------------
 
-  private val expectedWithdrawalSignatureBase64Url =
-    "1WwboKOifAfmm5c851r1hX3CGjjPWidRM5yox7K5MgGx1_XKgMV23TXDBTJIud4Ob2fMLziTrqih3hsEMDyKAQ"
+  private val expectedWithdrawalSignatureSha256 = "4f4e0726b30bf2783acf71bbc299f3faf2e28de470806acebe1070ac77e778f0"
 
   private def withdrawalCanonical(): Array[Byte] =
     PayloadCanonical.forOpen(
@@ -133,7 +137,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   }
 
   test("signing the withdrawal canonical bytes with the fixed seed reproduces the fixed signature") {
-    assertEquals(sign(withdrawalCanonical()), expectedWithdrawalSignatureBase64Url)
+    assertEquals(signatureSha256(withdrawalCanonical()), expectedWithdrawalSignatureSha256)
   }
 
   // ---------------------------------------------------------------------------
@@ -146,20 +150,19 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   private val newEncKey: Array[Byte] = Array.fill(32)(0x05.toByte)
   // Appended as a 4th line; the fields above are byte-identical to the original vector.
   private val newCipherSuite = CipherSuite.current
-  private val expectedRotationSignatureBase64Url =
-    "EH45bL4chGQALZ6J9IDhfUAtPNovGHmqlJvF6HBKa8sqkF3SU1NhMGWmSTGM87isxdHIxoQCHFITplmzN1zeDg"
+  private val expectedRotationSignatureSha256 = "5f1aa7a41a1708003d7a8f0f04c86930c609b1a9853b087c3795b50940a246c8"
 
   private def rotationCanonical(): Array[Byte] =
     PayloadCanonical.forRotation(rotationRecipientKey, newVerifyKey, newEncKey, newCipherSuite)
 
   test("forRotation produces the fixed canonical bytes") {
     val expected =
-      "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\nBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ\nBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\ned25519+x25519-v1"
+      "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\nBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ\nBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\nmldsa65+xwing-v1"
     assertEquals(new String(rotationCanonical(), "UTF-8"), expected)
   }
 
   test("signing the rotation canonical bytes with the fixed seed reproduces the fixed signature") {
-    assertEquals(sign(rotationCanonical()), expectedRotationSignatureBase64Url)
+    assertEquals(signatureSha256(rotationCanonical()), expectedRotationSignatureSha256)
   }
 
   // ---------------------------------------------------------------------------
@@ -176,8 +179,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   )
   // Appended as a 4th line, with milliseconds that are not zero.
   private val heartbeatEmittedAt = Instant.parse("2026-01-02T03:04:05.678Z")
-  private val expectedHeartbeatSignatureBase64Url =
-    "KP2laDBXpS-Bp_3MzghlBsGjKKxWetsdDnzgbygTNu-A7-g9Dl4vvrsy3hnuOccsGHMTdxJtbGWKwDWuJweXBw"
+  private val expectedHeartbeatSignatureSha256 = "3207ff73f5c23df3ef392bc89c2dbdf1c1b6422015072fb18ac7d7bda23334d3"
 
   private def heartbeatCanonical(): Array[Byte] =
     PayloadCanonical.forHeartbeat(heartbeatOwnerKey, heartbeatSecretIds, optedOut = false, heartbeatEmittedAt)
@@ -189,7 +191,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   }
 
   test("signing the heartbeat canonical bytes with the fixed seed reproduces the fixed signature") {
-    assertEquals(sign(heartbeatCanonical()), expectedHeartbeatSignatureBase64Url)
+    assertEquals(signatureSha256(heartbeatCanonical()), expectedHeartbeatSignatureSha256)
   }
 
   // ── Wire timestamps ────────────────────────────────────────────────────────

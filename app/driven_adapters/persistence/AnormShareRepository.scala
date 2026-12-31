@@ -110,11 +110,11 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
     db.withConnection { implicit conn =>
       SQL("""
         INSERT INTO share_requests
-          (id, secret_id, sealed_label, sender_key, recipient_key, transaction_type, state,
-           ciphertext, k, n, mime_type, secret_created_at, requested_at, responded_at,
+          (id, secret_id, sealed_label, sender_key, sender_key_hash, recipient_key, recipient_key_hash,
+           transaction_type, state, ciphertext, k, n, mime_type, secret_created_at, requested_at, responded_at,
            sender_signature, recipient_signature)
         VALUES
-          ({id}::uuid, {secretId}::uuid, {sealedLabel}, {senderKey}, {recipientKey},
+          ({id}::uuid, {secretId}::uuid, {sealedLabel}, {senderKey}, {senderKeyHash}, {recipientKey}, {recipientKeyHash},
            {transactionType}, {state}, {ciphertext}, {k}, {n}, {mimeType},
            {secretCreatedAt}, {requestedAt}, {respondedAt}, {senderSignature}, {recipientSignature})
       """)
@@ -123,7 +123,9 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
           "secretId" -> request.secretId.value.toString,
           "sealedLabel" -> request.sealedLabel.toBytes,
           "senderKey" -> request.senderKey.toBytes,
+          "senderKeyHash" -> KeyHash.of(request.senderKey),
           "recipientKey" -> request.recipientKey.toBytes,
+          "recipientKeyHash" -> KeyHash.of(request.recipientKey),
           "transactionType" -> request.transactionType.wireValue,
           "state" -> stateStr(request.state),
           "ciphertext" -> request.ciphertext.orNull,
@@ -154,20 +156,22 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
     db.withConnection { implicit conn =>
       (transactionType, state) match
         case (None, None) =>
-          SQL("SELECT * FROM share_requests WHERE sender_key = {sk}")
-            .on("sk" -> senderKey.toBytes)
+          SQL("SELECT * FROM share_requests WHERE sender_key_hash = {skHash}")
+            .on("skHash" -> KeyHash.of(senderKey))
             .as(shareRequestParser.*)
         case (Some(tt), None) =>
-          SQL("SELECT * FROM share_requests WHERE sender_key = {sk} AND transaction_type = {tt}")
-            .on("sk" -> senderKey.toBytes, "tt" -> tt.wireValue)
+          SQL("SELECT * FROM share_requests WHERE sender_key_hash = {skHash} AND transaction_type = {tt}")
+            .on("skHash" -> KeyHash.of(senderKey), "tt" -> tt.wireValue)
             .as(shareRequestParser.*)
         case (None, Some(st)) =>
-          SQL("SELECT * FROM share_requests WHERE sender_key = {sk} AND state = {state}")
-            .on("sk" -> senderKey.toBytes, "state" -> stateStr(st))
+          SQL("SELECT * FROM share_requests WHERE sender_key_hash = {skHash} AND state = {state}")
+            .on("skHash" -> KeyHash.of(senderKey), "state" -> stateStr(st))
             .as(shareRequestParser.*)
         case (Some(tt), Some(st)) =>
-          SQL("SELECT * FROM share_requests WHERE sender_key = {sk} AND transaction_type = {tt} AND state = {state}")
-            .on("sk" -> senderKey.toBytes, "tt" -> tt.wireValue, "state" -> stateStr(st))
+          SQL(
+            "SELECT * FROM share_requests WHERE sender_key_hash = {skHash} AND transaction_type = {tt} AND state = {state}"
+          )
+            .on("skHash" -> KeyHash.of(senderKey), "tt" -> tt.wireValue, "state" -> stateStr(st))
             .as(shareRequestParser.*)
     }
 
@@ -179,20 +183,22 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
     db.withConnection { implicit conn =>
       (transactionType, state) match
         case (None, None) =>
-          SQL("SELECT * FROM share_requests WHERE recipient_key = {rk}")
-            .on("rk" -> recipientKey.toBytes)
+          SQL("SELECT * FROM share_requests WHERE recipient_key_hash = {rkHash}")
+            .on("rkHash" -> KeyHash.of(recipientKey))
             .as(shareRequestParser.*)
         case (Some(tt), None) =>
-          SQL("SELECT * FROM share_requests WHERE recipient_key = {rk} AND transaction_type = {tt}")
-            .on("rk" -> recipientKey.toBytes, "tt" -> tt.wireValue)
+          SQL("SELECT * FROM share_requests WHERE recipient_key_hash = {rkHash} AND transaction_type = {tt}")
+            .on("rkHash" -> KeyHash.of(recipientKey), "tt" -> tt.wireValue)
             .as(shareRequestParser.*)
         case (None, Some(st)) =>
-          SQL("SELECT * FROM share_requests WHERE recipient_key = {rk} AND state = {state}")
-            .on("rk" -> recipientKey.toBytes, "state" -> stateStr(st))
+          SQL("SELECT * FROM share_requests WHERE recipient_key_hash = {rkHash} AND state = {state}")
+            .on("rkHash" -> KeyHash.of(recipientKey), "state" -> stateStr(st))
             .as(shareRequestParser.*)
         case (Some(tt), Some(st)) =>
-          SQL("SELECT * FROM share_requests WHERE recipient_key = {rk} AND transaction_type = {tt} AND state = {state}")
-            .on("rk" -> recipientKey.toBytes, "tt" -> tt.wireValue, "state" -> stateStr(st))
+          SQL(
+            "SELECT * FROM share_requests WHERE recipient_key_hash = {rkHash} AND transaction_type = {tt} AND state = {state}"
+          )
+            .on("rkHash" -> KeyHash.of(recipientKey), "tt" -> tt.wireValue, "state" -> stateStr(st))
             .as(shareRequestParser.*)
     }
 
@@ -200,10 +206,10 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
     db.withConnection { implicit conn =>
       val count = SQL("""
         SELECT COUNT(*) FROM share_requests
-        WHERE secret_id = {sid}::uuid AND recipient_key = {rk}
+        WHERE secret_id = {sid}::uuid AND recipient_key_hash = {rkHash}
           AND transaction_type = 'deposit' AND state <> 'denied'
       """)
-        .on("sid" -> secretId.value.toString, "rk" -> recipientKey.toBytes)
+        .on("sid" -> secretId.value.toString, "rkHash" -> KeyHash.of(recipientKey))
         .as(scalar[Long].single)
       count > 0
     }
@@ -217,13 +223,13 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
     db.withConnection { implicit conn =>
       val count = SQL("""
         SELECT COUNT(*) FROM share_requests
-        WHERE secret_id = {sid}::uuid AND sender_key = {sk} AND recipient_key = {rk}
+        WHERE secret_id = {sid}::uuid AND sender_key_hash = {skHash} AND recipient_key_hash = {rkHash}
           AND transaction_type = {tt} AND state = 'pending'
       """)
         .on(
           "sid" -> secretId.value.toString,
-          "sk" -> senderKey.toBytes,
-          "rk" -> recipientKey.toBytes,
+          "skHash" -> KeyHash.of(senderKey),
+          "rkHash" -> KeyHash.of(recipientKey),
           "tt" -> transactionType.wireValue
         )
         .as(scalar[Long].single)
@@ -270,12 +276,12 @@ class AnormShareRepository @Inject() (db: Database) extends ShareRepository:
     db.withConnection { implicit conn =>
       SQL("""
         DELETE FROM share_requests
-        WHERE recipient_key = {rk} AND sender_key = {sk} AND secret_id = {sid}::uuid
+        WHERE recipient_key_hash = {rkHash} AND sender_key_hash = {skHash} AND secret_id = {sid}::uuid
           AND id <> {keeping}::uuid
       """)
         .on(
-          "rk" -> recipientKey.toBytes,
-          "sk" -> senderKey.toBytes,
+          "rkHash" -> KeyHash.of(recipientKey),
+          "skHash" -> KeyHash.of(senderKey),
           "sid" -> secretId.value.toString,
           "keeping" -> keeping.toString
         )

@@ -53,3 +53,18 @@ document.addEventListener("click", (event) => {
     }, 1500);
   });
 });
+
+/*
+ * A contact's keys fill several QR codes, shown in turn. Each container is looked up afresh at every
+ * step, because the screen around it is swapped in and out.
+ */
+const showNextQrFrame = () => {
+  const container = document.querySelector("[data-phon-qr-frames]");
+  if (container) {
+    const current = container.querySelector("img:not([hidden])");
+    current.hidden = true;
+    (current.nextElementSibling ?? container.firstElementChild).hidden = false;
+  }
+  setTimeout(showNextQrFrame, Number(container?.getAttribute("data-phon-qr-frames") ?? 250));
+};
+showNextQrFrame();

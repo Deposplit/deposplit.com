@@ -24,23 +24,24 @@
 
 package value_objects
 
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 import java.util.Base64
 
 /** Raw bytes of a signing-algorithm public key, base64url-encoded on the wire.
   *
   * Not pinned to an exact length, because keys are variable-length by design: a future signing algorithm will not share
-  * Ed25519's 32-byte key size, so only a generous sanity bound is enforced here. Exact-length validation against a
+  * ML-DSA-65's 1,952-byte key size, so only a generous sanity bound is enforced here. Exact-length validation against a
   * known algorithm happens wherever a [[CipherSuite]] is actually asserted alongside the key (e.g.
   * `KeyRotationsService`).
   */
 opaque type PublicKey = Array[Byte]
 
 object PublicKey:
-  // A sanity bound only, not algorithm-exact — see the type doc above. Not sized for any specific
-  // future algorithm; revisit once one is actually chosen.
-  private val MaxLength = 128
+  // A sanity bound only, not algorithm-exact — see the type doc above. Roomy enough for ML-DSA-87, the largest key of
+  // the family.
+  private val MaxLength = 4096
   private val decoder = Base64.getUrlDecoder
   private val encoder = Base64.getUrlEncoder.withoutPadding
 
@@ -61,15 +62,15 @@ object PublicKey:
 
     /** Verifies a `signature` over `message`. Returns false on any error.
       *
-      * Dispatches on signing algorithm — a trivial single-branch dispatch today (only Ed25519 exists), structured as a
-      * named per-algorithm function so a second algorithm is an additional branch here rather than a rewrite.
+      * Dispatches on signing algorithm — a trivial single-branch dispatch today (only ML-DSA-65 exists), structured as
+      * a named per-algorithm function so a second algorithm is an additional branch here rather than a rewrite.
       */
-    def verify(message: Array[Byte], signature: Signature): Boolean = verifyEd25519(pk, message, signature)
+    def verify(message: Array[Byte], signature: Signature): Boolean = verifyMlDsa65(pk, message, signature)
 
-  private def verifyEd25519(pk: PublicKey, message: Array[Byte], signature: Signature): Boolean =
+  private def verifyMlDsa65(pk: PublicKey, message: Array[Byte], signature: Signature): Boolean =
     try
-      val verifier = new Ed25519Signer()
-      verifier.init(false, new Ed25519PublicKeyParameters(pk, 0))
+      val verifier = new MLDSASigner()
+      verifier.init(false, new MLDSAPublicKeyParameters(MLDSAParameters.ml_dsa_65, pk))
       verifier.update(message, 0, message.length)
       verifier.verifySignature(signature.toBytes)
     catch case _: Exception => false

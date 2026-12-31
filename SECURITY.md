@@ -71,7 +71,7 @@ findings that matter most are ones that break that assumption.
 
 ## Cryptography
 
-No custom primitives. Ed25519, X25519, HKDF-SHA-256 and ChaCha20-Poly1305 via BouncyCastle
-and Swift Crypto. The one hand-written algorithm is Shamir's Secret Sharing over GF(2⁸),
+No custom primitives. ML-DSA-65, X-Wing (ML-KEM-768 with X25519), HKDF-SHA-256 and
+ChaCha20-Poly1305 via BouncyCastle and CryptoKit. The one hand-written algorithm is Shamir's Secret Sharing over GF(2⁸),
 ported from a published reference and covered by cross-platform test vectors — scrutiny
 there is particularly welcome.

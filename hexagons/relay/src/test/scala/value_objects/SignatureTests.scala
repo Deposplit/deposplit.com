@@ -34,8 +34,8 @@ class SignatureTests extends munit.FunSuite:
     assert(Signature.fromBase64Url("not!!valid@@base64").isLeft)
   }
 
-  // Signature is not pinned to Ed25519's exact 64-byte
-  // size, only a generous sanity bound (1..128 bytes). A shorter or longer signature than today's
+  // Signature is not pinned to ML-DSA-65's exact 3,309-byte
+  // size, only a generous sanity bound (1..6144 bytes). A shorter or longer signature than today's
   // is no longer, by itself, a parsing error.
 
   test("empty is rejected") {
@@ -43,23 +43,23 @@ class SignatureTests extends munit.FunSuite:
     assert(Signature.fromBase64Url(empty).isLeft)
   }
 
-  test("more than 128 bytes is rejected") {
-    val long = encoder.encodeToString(Array.fill(129)(0x01.toByte))
+  test("more than 6144 bytes is rejected") {
+    val long = encoder.encodeToString(Array.fill(6145)(0x01.toByte))
     assert(Signature.fromBase64Url(long).isLeft)
   }
 
-  test("a non-64-byte length within the sanity bound is accepted") {
+  test("a length other than today's within the sanity bound is accepted") {
     val short = encoder.encodeToString(Array.fill(32)(0x01.toByte))
     assert(Signature.fromBase64Url(short).isRight)
   }
 
-  test("exactly 64 bytes is accepted") {
-    val valid = encoder.encodeToString(Array.fill(64)(0x02.toByte))
+  test("exactly 3309 bytes is accepted") {
+    val valid = encoder.encodeToString(Array.fill(3309)(0x02.toByte))
     assert(Signature.fromBase64Url(valid).isRight)
   }
 
   test("toBytes round-trips") {
-    val bytes = Array.fill(64)(0x03.toByte)
+    val bytes = Array.fill(3309)(0x03.toByte)
     val sig = Signature.fromBase64Url(encoder.encodeToString(bytes)).getOrElse(fail("parse failed"))
     assert(java.util.Arrays.equals(sig.toBytes, bytes))
   }

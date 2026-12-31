@@ -33,13 +33,14 @@ package value_objects
   *
   * `wireValue` follows `ShareTransactionType`'s pattern: a string, not an ordinal, since ordinals aren't safe across
   * independently hand-ported enums on three other platforms. `verifyKeyLength`/`encKeyLength` are what let key-length
-  * validation be suite-driven instead of a bare hardcoded constant — see `PublicKey`/`X25519Key`.
+  * validation be suite-driven instead of a bare hardcoded constant — see `PublicKey`/`EncKey`.
   */
 enum CipherSuite(val wireValue: String, val verifyKeyLength: Int, val encKeyLength: Int):
-  case Ed25519X25519V1 extends CipherSuite("ed25519+x25519-v1", verifyKeyLength = 32, encKeyLength = 32)
+  // ML-DSA-65 (FIPS 204) and X-Wing, the hybrid of ML-KEM-768 and X25519.
+  case MlDsa65XWingV1 extends CipherSuite("mldsa65+xwing-v1", verifyKeyLength = 1952, encKeyLength = 1216)
 
 object CipherSuite:
   def fromWire(s: String): Option[CipherSuite] = values.find(_.wireValue == s)
 
   /** The only suite this codebase's key generation can produce today. */
-  val current: CipherSuite = Ed25519X25519V1
+  val current: CipherSuite = MlDsa65XWingV1

@@ -89,11 +89,11 @@ class AnormCustodyHeartbeatRepository @Inject() (db: Database) extends CustodyHe
           UPDATE custody_heartbeats
           SET id = {newId}::uuid, secret_ids = {secretIds}, opted_out = {optedOut}, emitted_at = {emittedAt},
               signature = {signature}, created_at = {createdAt}
-          WHERE holder_key = {holderKey} AND owner_key = {ownerKey}
+          WHERE holder_key_hash = {holderKeyHash} AND owner_key_hash = {ownerKeyHash}
         """)
           .on(
-            "holderKey" -> heartbeat.holderKey.toBytes,
-            "ownerKey" -> heartbeat.ownerKey.toBytes,
+            "holderKeyHash" -> KeyHash.of(heartbeat.holderKey),
+            "ownerKeyHash" -> KeyHash.of(heartbeat.ownerKey),
             "newId" -> heartbeat.id.toString,
             "secretIds" -> heartbeat.secretIds.map(_.toString).sorted.mkString(","),
             "optedOut" -> heartbeat.optedOut,
@@ -106,14 +106,18 @@ class AnormCustodyHeartbeatRepository @Inject() (db: Database) extends CustodyHe
       if updated == 0 then
         SQL("""
           INSERT INTO custody_heartbeats
-            (id, holder_key, owner_key, secret_ids, opted_out, emitted_at, signature, created_at)
+            (id, holder_key, holder_key_hash, owner_key, owner_key_hash, secret_ids, opted_out, emitted_at, signature,
+             created_at)
           VALUES
-            ({id}::uuid, {holderKey}, {ownerKey}, {secretIds}, {optedOut}, {emittedAt}, {signature}, {createdAt})
+            ({id}::uuid, {holderKey}, {holderKeyHash}, {ownerKey}, {ownerKeyHash}, {secretIds}, {optedOut}, {emittedAt},
+             {signature}, {createdAt})
         """)
           .on(
             "id" -> heartbeat.id.toString,
             "holderKey" -> heartbeat.holderKey.toBytes,
+            "holderKeyHash" -> KeyHash.of(heartbeat.holderKey),
             "ownerKey" -> heartbeat.ownerKey.toBytes,
+            "ownerKeyHash" -> KeyHash.of(heartbeat.ownerKey),
             "secretIds" -> heartbeat.secretIds.map(_.toString).sorted.mkString(","),
             "optedOut" -> heartbeat.optedOut,
             "emittedAt" -> heartbeat.emittedAt,
@@ -122,15 +126,18 @@ class AnormCustodyHeartbeatRepository @Inject() (db: Database) extends CustodyHe
           )
           .executeUpdate()
 
-      SQL("SELECT * FROM custody_heartbeats WHERE holder_key = {holderKey} AND owner_key = {ownerKey}")
-        .on("holderKey" -> heartbeat.holderKey.toBytes, "ownerKey" -> heartbeat.ownerKey.toBytes)
+      SQL("""
+        SELECT * FROM custody_heartbeats
+        WHERE holder_key_hash = {holderKeyHash} AND owner_key_hash = {ownerKeyHash}
+      """)
+        .on("holderKeyHash" -> KeyHash.of(heartbeat.holderKey), "ownerKeyHash" -> KeyHash.of(heartbeat.ownerKey))
         .as(heartbeatParser.single)
     }
 
   override def getHeartbeatsForOwner(ownerKey: PublicKey): Seq[CustodyHeartbeat] =
     db.withConnection { implicit conn =>
-      SQL("SELECT * FROM custody_heartbeats WHERE owner_key = {ownerKey}")
-        .on("ownerKey" -> ownerKey.toBytes)
+      SQL("SELECT * FROM custody_heartbeats WHERE owner_key_hash = {ownerKeyHash}")
+        .on("ownerKeyHash" -> KeyHash.of(ownerKey))
         .as(heartbeatParser.*)
     }
 

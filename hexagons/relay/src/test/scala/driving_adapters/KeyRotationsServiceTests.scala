@@ -68,7 +68,7 @@ class KeyRotationsServiceTests extends munit.FunSuite:
     val repo = InMemoryKeyRotationRepository()
     (repo, KeyRotationsService(repo))
 
-  private val newEncKey: X25519Key = X25519Key.fromBytes(Array.fill(32)(0x09.toByte)).getOrElse(fail("bad fixture key"))
+  private val newEncKey: EncKey = EncKey.fromBytes(Array.fill(1216)(0x09.toByte)).getOrElse(fail("bad fixture key"))
   private val cipherSuite = CipherSuite.current
 
   /** Signs and pushes a rotation notice — the signing counterpart of `service.pushRotation`, mirroring
@@ -79,7 +79,7 @@ class KeyRotationsServiceTests extends munit.FunSuite:
       oldKey: PublicKey,
       recipient: PublicKey,
       newVerifyKey: PublicKey = charlie,
-      newEnc: X25519Key = newEncKey,
+      newEnc: EncKey = newEncKey,
       suite: CipherSuite = cipherSuite
   ): Either[Error, KeyRotation] =
     val sig = signerFor(oldKey).sign(PayloadCanonical.forRotation(recipient, newVerifyKey, newEnc, suite))
@@ -111,6 +111,12 @@ class KeyRotationsServiceTests extends munit.FunSuite:
     val sig = signerFor(alice).sign(PayloadCanonical.forRotation(bob, tooShort, newEncKey, cipherSuite))
     val result = service.pushRotation(alice, bob, tooShort, newEncKey, cipherSuite, sig)
     assertEquals(result, Left(Error.BadRequest))
+  }
+
+  test("pushRotation returns BadRequest when newEncKey's length doesn't match newCipherSuite") {
+    val (_, service) = newService()
+    val tooShort = EncKey.fromBytes(Array.fill(32)(0x07.toByte)).getOrElse(fail("bad fixture key"))
+    assertEquals(push(service, alice, bob, newEnc = tooShort), Left(Error.BadRequest))
   }
 
   test("listRotations returns only rows addressed to the caller") {

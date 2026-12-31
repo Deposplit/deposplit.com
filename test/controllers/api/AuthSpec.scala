@@ -102,9 +102,9 @@ class AuthSpec extends PlaySpec with GuiceOneAppPerSuite:
     }
 
     "reject a request with an invalid signature" in {
-      // 86 base64url 'A' chars = 64 zero-bytes: valid length for Ed25519 but won't verify.
+      // 4,412 base64url 'A' chars = 3,309 zero-bytes: valid length for ML-DSA-65 but won't verify.
       val signer = new RequestSigner()
-      val wrongSig = "A" * 86
+      val wrongSig = "A" * 4412
       val result = route(
         app,
         FakeRequest("GET", path).withHeaders(

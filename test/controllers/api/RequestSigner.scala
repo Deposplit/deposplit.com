@@ -25,11 +25,12 @@
 package controllers.api
 
 import org.apache.pekko.util.ByteString
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator
+import org.bouncycastle.crypto.params.MLDSAKeyGenerationParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 import play.api.mvc.AnyContentAsRaw
 import play.api.test.FakeRequest
 
@@ -38,16 +39,18 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.UUID
 
-/** Wraps a freshly generated Ed25519 keypair and produces signed FakeRequests. */
+/** Wraps a freshly generated ML-DSA-65 keypair and produces signed FakeRequests. Signs in the deterministic mode, so
+  * that signing the same bytes twice gives the same signature.
+  */
 class RequestSigner:
 
   private val b64url = Base64.getUrlEncoder.withoutPadding
 
-  private val gen = new Ed25519KeyPairGenerator()
-  gen.init(new Ed25519KeyGenerationParameters(new SecureRandom()))
+  private val gen = new MLDSAKeyPairGenerator()
+  gen.init(new MLDSAKeyGenerationParameters(new SecureRandom(), MLDSAParameters.ml_dsa_65))
   private val pair = gen.generateKeyPair()
-  private val privKey = pair.getPrivate.asInstanceOf[Ed25519PrivateKeyParameters]
-  private val pubKey = pair.getPublic.asInstanceOf[Ed25519PublicKeyParameters]
+  private val privKey = pair.getPrivate.asInstanceOf[MLDSAPrivateKeyParameters]
+  private val pubKey = pair.getPublic.asInstanceOf[MLDSAPublicKeyParameters]
 
   val publicKeyHeader: String = b64url.encodeToString(pubKey.getEncoded)
 
@@ -70,7 +73,7 @@ class RequestSigner:
     )
 
   private def rawSign(bytes: Array[Byte]): Array[Byte] =
-    val signer = new Ed25519Signer()
+    val signer = new MLDSASigner()
     signer.init(true, privKey)
     signer.update(bytes, 0, bytes.length)
     signer.generateSignature()

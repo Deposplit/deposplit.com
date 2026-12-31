@@ -219,7 +219,7 @@ phon.repair.redeposit = Erneut aufteilen
 phon.repair.redepositHelp = Wählen Sie einen frischen Satz Verwahrer. Das Vernichten der alten Verteilung bleibt ein eigener Schritt auf dem vorigen Bildschirm.
 
 phon.qr.payload = Kontaktdaten
-phon.qr.help = Ein anderes Phony-Phone fügt das ein. Ein echtes Handy kann stattdessen den Code darunter scannen.
+phon.qr.help = Ein anderes Phony-Phone fügt das ein. Ein echtes Handy kann stattdessen den Code darunter scannen. Er wechselt laufend, weil die Schlüssel nicht in einen einzigen Code passen.
 
 phon.settings.relay = Standardrelais
 phon.settings.relayHelp = Wohin dieses Telefon hinterlegt und abholt, sofern ein Kontakt kein eigenes Relais mitbringt.

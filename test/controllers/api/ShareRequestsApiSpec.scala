@@ -696,7 +696,7 @@ class ShareRequestsApiSpec extends PlaySpec with GuiceOneAppPerSuite:
       val fetched = contentAsJson(route(app, recipient.get(s"/share-requests/$id")).get)
       val servedAt = (fetched \ "secretCreatedAt").as[String]
       servedAt mustBe "2026-10-29T07:27:35.457Z"
-      // Ed25519 is deterministic, so signing what was served reproduces the stored signature only if
+      // RequestSigner signs deterministically, so signing what was served reproduces the stored signature only if
       // it re-derives the very millisecond that was signed.
       signedAt(servedAt) mustBe (fetched \ "senderSignature").as[String]
     }

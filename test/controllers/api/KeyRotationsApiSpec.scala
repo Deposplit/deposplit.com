@@ -30,22 +30,22 @@ import play.api.libs.json.*
 import play.api.test.*
 import play.api.test.Helpers.*
 
+import java.util.Base64
 import java.util.UUID
 
 /** Integration tests for POST/GET/DELETE /key-rotations, the signed `rotate(K_old -> K_new)` push. Runs in declaration
   * order and shares a single in-memory H2 database via GuiceOneAppPerSuite, same pattern as `ShareRequestsApiSpec`.
   *
-  * `newEncKey`'s wire value only needs to be a 32-byte base64url string — the relay never performs key agreement with
-  * it, so a second `RequestSigner`'s Ed25519 public key doubles as a conveniently-shaped stand-in without needing real
-  * X25519 key generation in the test.
+  * `newEncKey`'s wire value only needs to be a 1,216-byte base64url string — the relay never performs key agreement
+  * with it, so any bytes of that length stand in for a real key.
   */
 class KeyRotationsApiSpec extends PlaySpec with GuiceOneAppPerSuite:
 
   private val alice = new RequestSigner()
   private val bob = new RequestSigner()
   private val charlie = new RequestSigner()
-  private val newEncKey = charlie.publicKeyHeader
-  private val cipherSuite = "ed25519+x25519-v1"
+  private val newEncKey = Base64.getUrlEncoder.withoutPadding.encodeToString(Array.fill(1216)(0x05.toByte))
+  private val cipherSuite = "mldsa65+xwing-v1"
 
   private def pushBody(
       oldKey: RequestSigner,
@@ -95,6 +95,16 @@ class KeyRotationsApiSpec extends PlaySpec with GuiceOneAppPerSuite:
           .getBytes("UTF-8")
       val result = route(app, alice.post("/key-rotations", body)).get
       status(result) mustBe BAD_REQUEST
+    }
+
+    "reject a rotation to the retired Curve25519 suite" in {
+      val oldSuite = "ed25519+x25519-v1"
+      val oldKey = Base64.getUrlEncoder.withoutPadding.encodeToString(Array.fill(32)(0x05.toByte))
+      val sig = alice.signRotation(bob.publicKeyHeader, oldKey, oldKey, oldSuite)
+      val body =
+        s"""{"recipientKey":"${bob.publicKeyHeader}","newVerifyKey":"$oldKey","newEncKey":"$oldKey","newCipherSuite":"$oldSuite","signature":"$sig"}"""
+          .getBytes("UTF-8")
+      status(route(app, alice.post("/key-rotations", body)).get) mustBe BAD_REQUEST
     }
 
     "reject a rotation with a missing field" in {

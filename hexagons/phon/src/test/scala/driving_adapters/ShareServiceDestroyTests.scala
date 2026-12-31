@@ -47,7 +47,7 @@ class ShareServiceDestroyTests extends munit.FunSuite:
     id = UUID.randomUUID(),
     pseudonym = "alice",
     verifyKey = aliceKeys.publicKey,
-    encKey = Array.fill(32)(0x01.toByte),
+    encKey = Array.fill(1216)(0x01.toByte),
     verificationLevel = VerificationLevel.VeryHigh,
     verifiedAt = None,
     addedAt = Instant.now()
@@ -259,7 +259,7 @@ class ShareServiceDestroyTests extends munit.FunSuite:
   test("A holder who withdraws instead of answering is dropped, and the secret ends with the last answer") {
     val relay = CascadingFakeShareRelay()
     val (svc, metaRepo, secretRepo, rows) = destroyingService(relay)
-    val unsigned = rowFor(Array.fill(32)(0x07.toByte), ShareTransactionType.Withdrawal, ShareRequestState.Approved)
+    val unsigned = rowFor(Array.fill(1952)(0x07.toByte), ShareTransactionType.Withdrawal, ShareRequestState.Approved)
       .copy(senderKey = aliceKeys.publicKey)
     val canon = PayloadCanonical.forOpen(
       unsigned.secretId,

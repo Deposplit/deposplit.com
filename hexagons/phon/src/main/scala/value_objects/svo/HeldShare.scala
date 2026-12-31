@@ -31,7 +31,7 @@ case class HeldShare(
     id: UUID,
     secretId: UUID,
     label: String,
-    // The sender's stable local contact id — not their Ed25519 key — so this record survives a
+    // The sender's stable local contact id — not their verify key — so this record survives a
     // sender key rotation/recovery.
     contactId: UUID,
     createdAt: Instant,

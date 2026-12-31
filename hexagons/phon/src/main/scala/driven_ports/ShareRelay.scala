@@ -105,7 +105,7 @@ trait ShareRelay:
   // The signed custodial-heartbeat push. Grouped onto this trait for the same reason as
   // the rotation methods above — same physical relay endpoint, same BYOR per-contact routing.
 
-  /** Pushes (upserts) a signed heartbeat to one owner. `signature` must verify against the caller's own current Ed25519
+  /** Pushes (upserts) a signed heartbeat to one owner. `signature` must verify against the caller's own current verify
     * key (the relay's `holderKey`) over `value_objects.svo.PayloadCanonical.forHeartbeat`, `emittedAt` included. The
     * same call covers the opt-out notice (`optedOut = true`).
     */

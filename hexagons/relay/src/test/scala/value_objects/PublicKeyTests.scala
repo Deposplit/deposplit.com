@@ -24,11 +24,12 @@
 
 package value_objects
 
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator
+import org.bouncycastle.crypto.params.MLDSAKeyGenerationParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 
 import java.security.SecureRandom
 import java.util.Base64
@@ -37,19 +38,19 @@ class PublicKeyTests extends munit.FunSuite:
 
   private val encoder = Base64.getUrlEncoder.withoutPadding
 
-  // Generates a fresh Ed25519 keypair; returns (PublicKey, raw private key bytes).
+  // Generates a fresh ML-DSA-65 keypair; returns (PublicKey, private key seed).
   private def generateKeyPair(): (PublicKey, Array[Byte]) =
-    val gen = Ed25519KeyPairGenerator()
-    gen.init(Ed25519KeyGenerationParameters(SecureRandom()))
+    val gen = MLDSAKeyPairGenerator()
+    gen.init(MLDSAKeyGenerationParameters(SecureRandom(), MLDSAParameters.ml_dsa_65))
     val pair = gen.generateKeyPair()
-    val pubBytes = pair.getPublic.asInstanceOf[Ed25519PublicKeyParameters].getEncoded
-    val privBytes = pair.getPrivate.asInstanceOf[Ed25519PrivateKeyParameters].getEncoded
+    val pubBytes = pair.getPublic.asInstanceOf[MLDSAPublicKeyParameters].getEncoded
+    val privBytes = pair.getPrivate.asInstanceOf[MLDSAPrivateKeyParameters].getSeed
     val publicKey = PublicKey.fromBase64Url(encoder.encodeToString(pubBytes)).getOrElse(fail("keypair setup failed"))
     (publicKey, privBytes)
 
   private def sign(privateKeyBytes: Array[Byte], message: Array[Byte]): Signature =
-    val signer = Ed25519Signer()
-    signer.init(true, new Ed25519PrivateKeyParameters(privateKeyBytes, 0))
+    val signer = MLDSASigner()
+    signer.init(true, MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, privateKeyBytes))
     signer.update(message, 0, message.length)
     val sigBytes = signer.generateSignature()
     Signature.fromBase64Url(encoder.encodeToString(sigBytes)).getOrElse(fail("sign failed"))
@@ -60,8 +61,8 @@ class PublicKeyTests extends munit.FunSuite:
     assert(PublicKey.fromBase64Url("not!!valid@@base64").isLeft)
   }
 
-  // PublicKey is not pinned to Ed25519's exact 32-byte
-  // size, only a generous sanity bound (1..128 bytes). A shorter or longer key than today's is no
+  // PublicKey is not pinned to ML-DSA-65's exact 1,952-byte
+  // size, only a generous sanity bound (1..4096 bytes). A shorter or longer key than today's is no
   // longer, by itself, a parsing error; exact-length validation against a known algorithm happens
   // wherever a CipherSuite is actually asserted (see KeyRotationsServiceTests).
 
@@ -70,23 +71,23 @@ class PublicKeyTests extends munit.FunSuite:
     assert(PublicKey.fromBase64Url(empty).isLeft)
   }
 
-  test("more than 128 bytes is rejected") {
-    val long = encoder.encodeToString(Array.fill(129)(0x01.toByte))
+  test("more than 4096 bytes is rejected") {
+    val long = encoder.encodeToString(Array.fill(4097)(0x01.toByte))
     assert(PublicKey.fromBase64Url(long).isLeft)
   }
 
-  test("a non-32-byte length within the sanity bound is accepted") {
+  test("a length other than today's within the sanity bound is accepted") {
     val short = encoder.encodeToString(Array.fill(16)(0x01.toByte))
     assert(PublicKey.fromBase64Url(short).isRight)
   }
 
-  test("exactly 32 bytes is accepted") {
-    val valid = encoder.encodeToString(Array.fill(32)(0x02.toByte))
+  test("exactly 1952 bytes is accepted") {
+    val valid = encoder.encodeToString(Array.fill(1952)(0x02.toByte))
     assert(PublicKey.fromBase64Url(valid).isRight)
   }
 
   test("toBase64Url round-trips") {
-    val bytes = Array.fill(32)(0x03.toByte)
+    val bytes = Array.fill(1952)(0x03.toByte)
     val b64 = encoder.encodeToString(bytes)
     val pk = PublicKey.fromBase64Url(b64).getOrElse(fail("parse failed"))
     assertEquals(pk.toBase64Url, b64)
@@ -107,6 +108,16 @@ class PublicKeyTests extends munit.FunSuite:
     val signature = sign(privBytes, message)
     val tampered = "hello depospliz".getBytes("UTF-8")
     assert(!pk.verify(tampered, signature))
+  }
+
+  test("verify returns false for a key or a signature of the wrong length, rather than throwing") {
+    val (pk, privBytes) = generateKeyPair()
+    val message = "hello deposplit".getBytes("UTF-8")
+    val signature = sign(privBytes, message)
+    val shortKey = PublicKey.fromBytes(pk.toBytes.take(32)).getOrElse(fail("bad fixture key"))
+    val shortSignature = Signature.fromBytes(signature.toBytes.take(64)).getOrElse(fail("bad fixture signature"))
+    assert(!shortKey.verify(message, signature))
+    assert(!pk.verify(message, shortSignature))
   }
 
   test("verify returns false for a different key") {

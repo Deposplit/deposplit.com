@@ -33,6 +33,10 @@ of a given key. Three headers carry it:
 | `X-Deposplit-Nonce` | `<unix-ms>.<random>`, unique per request |
 | `X-Deposplit-Signature` | Digital signature over the canonical string, base64url |
 
+Post-quantum keys and signatures make the first header about 2.6 KB and the last about 4.4 KB, on
+every request. Play refuses a single header value over 8 KB, which leaves room, but any proxy put in
+front of a relay has to let about 7 KB of headers through.
+
 The canonical string is:
 
 ```
@@ -163,8 +167,14 @@ its sender as soon as she has seen the pickup, an answered retrieval or removal 
 denied one when she asks again, every push by its recipient. Nothing on the relay records who
 keeps what for whom once the message about it has been read.
 
+**Rows are found by a key's hash.** Beside each key that a lookup or an index uses stands its SHA-256
+(`sender_key_hash`, `recipient_key_hash`, `holder_key_hash`, `owner_key_hash`), written by the relay
+and never sent to anyone. PostgreSQL refuses an index entry over 2,704 bytes, and two public keys
+together exceed that. H2 accepts them, so an index on the keys would pass every test and fail in
+production. The full keys stay in the row, because the reader needs them.
+
 **`share_requests`** — the five transaction types above. Columns: `id`, `secret_id`, `sealed_label`,
-`sender_key`, `recipient_key`, `state`, `ciphertext`, `k`, `n`, `mime_type`,
+`sender_key`, `sender_key_hash`, `recipient_key`, `recipient_key_hash`, `state`, `ciphertext`, `k`, `n`, `mime_type`,
 `secret_created_at`, `requested_at`, `responded_at`, `sender_signature`,
 `recipient_signature`. `k`, `n` and `mime_type` are required for `deposit` and `inventory`,
 forbidden for the other three.
@@ -222,8 +232,8 @@ spooled to a temporary file on the way past. Those bytes are ciphertext, and the
 business writing them to disk.
 
 **`key_rotations`** — signed "I am now this key" notices. Columns: `id`, `old_verify_key`,
-`recipient_key`, `new_verify_key`, `new_enc_key`, `new_cipher_suite`, `signature`,
-`created_at`. There is no state column: the recipient polls, verifies the signature against
+`recipient_key`, `recipient_key_hash`, `new_verify_key`, `new_enc_key`, `new_cipher_suite`,
+`signature`, `created_at`. There is no state column: the recipient polls, verifies the signature against
 the old key it already trusts, and deletes the row once consumed.
 
 She leaves alone a rotation from a key she knows no contact by, and one with a signature that
@@ -240,12 +250,12 @@ lists under, or from a key she knows no contact by — waits 180 days and is the
 relay, keyed on `created_at`, its receipt time. The contact it was meant for is then relinked
 in person, as after recovery, and the rotating device's *awaiting relink* nudge already lists
 who that is. The period is generous for that reason: holders are the people least likely to
-open the app, and a row costs the relay a few hundred bytes and an old→new link it already saw
+open the app, and a row costs the relay about 8 KB and an old→new link it already saw
 when the notice was pushed.
 
 **`custody_heartbeats`** — signed "still guarding these for you" reports. Columns: `id`,
-`holder_key`, `owner_key`, `secret_ids`, `opted_out`, `emitted_at`, `signature`, `created_at`,
-with `UNIQUE (holder_key, owner_key)`. The owner deletes a heartbeat once read: what it told her
+`holder_key`, `holder_key_hash`, `owner_key`, `owner_key_hash`, `secret_ids`, `opted_out`,
+`emitted_at`, `signature`, `created_at`, with `UNIQUE (holder_key_hash, owner_key_hash)`. The owner deletes a heartbeat once read: what it told her
 is kept on her own device, and the holder re-emits every interval. Until then `POST` **upserts**
 — a newer push replaces an unread one, under a fresh `id`, so an owner deleting the one she read
 can never delete one she has not.

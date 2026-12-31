@@ -249,8 +249,8 @@ Mixing platforms is not just possible but the most valuable configuration — se
 **Exchanging contact details without a camera.** A phony phone cannot scan. Open **My
 contact details** from the top bar, copy the payload, and paste it into the other phone's
 **Contacts → ＋ → Paste details** — that goes through the same `addFromQr` path a scan does,
-including the verification level it earns. Typing the two keys by hand is the other way in,
-and stops one level short on purpose. A real handset can still scan the QR code phon shows.
+including the verification level it earns. Entering the two keys by hand is the other way in,
+and stops one level short on purpose. A real handset can still scan the looping QR code phon shows.
 
 ## Flow 1 — Happy path, 2-of-2 across two holders
 
@@ -260,7 +260,7 @@ and stops one level short on purpose. A real handset can still scan the QR code 
 | 2 | B | Launch, register as "Bob" |
 | 3 | C | Launch, register as "Carol" |
 | 4 | A | QR icon in the top bar → Alice's QR appears |
-| 5 | B | Contacts → add contact → enter Alice's keys manually (or scan); then show Bob's QR |
+| 5 | B | Contacts → add contact → paste Alice's keys (or scan); then show Bob's QR |
 | 6 | C | Same — add Alice, then show Carol's QR |
 | 7 | A | Add Bob and Carol as contacts |
 | 8 | A | **Split & share a secret** → label ("test secret"), secret text, select Bob and Carol, threshold 2-of-2 → **Deposit** |
@@ -397,6 +397,11 @@ iOS. On Android: **Settings → General management → Language**.
   reports the margin honestly rather than claiming more confidence than it has.
 - **Verification levels.** Manual key entry defaults to `VERY_LOW` and offers `LOW`/`HIGH`
   but never `VERY_HIGH`; QR scan defaults to `VERY_HIGH`.
+- **The looping QR code.** Scan in both directions between Android and iOS, and scan phon's from
+  each. The count of parts read must rise to the total and the contact open by itself. Then leave
+  *My QR Code* and return to it in the middle of a scan, and point the camera at some other QR code
+  halfway: the first must not matter, the second must be ignored. If a scan takes more than a few
+  seconds, tune the frame size, on all three platforms at once.
 - **Authentication availability, not API level.** Every phone Deposplit installs on takes the
   device passcode as well as the face or finger — Android because `minSdk` is 35 and the
   combined `BIOMETRIC_STRONG | DEVICE_CREDENTIAL` authenticator is only missing below API 30,
@@ -562,8 +567,9 @@ the same aspect ratio to within 0.1 %.
   *Settings → Default relay* sits behind Premium, and the paywall has to stay locked until its
   shot.
 - **Contacts.** Alice adds each holder by manual entry, with the keys phon shows under *My
-  contact details*. Each holder adds Alice by pasting the payload of her QR code, which a
-  screenshot of *My QR Code* yields to any QR decoder.
+  contact details*. Each holder adds Alice by pasting the payload of *My QR Code*. phon has no
+  camera, and no single screenshot holds the whole payload, so join the frames: screenshot the screen until every
+  part is there, decode each, drop everything up to its third colon, and paste the rest in order.
 - **Alice's secrets.** *BitLocker* 2 of 4 to all four holders. *Seed Phrase* 2 of 3 to Bob, Carol
   and Dave, which draws the *Margin of one* badge. *2FA* 2 of 4 to all four. One secret alone
   leaves the list looking empty, and three is the free tier's limit.

@@ -272,9 +272,25 @@ confirmed on all three platforms, because a contact is never re-added: adding th
 mints a fresh `contactId` and orphans every share anchored to the old one.
 
 **Adding a contact has two ways in, and one of them is weaker on purpose.** Scanning a QR code in
-person — or, on phon, pasting the payload that stands in for a scan — earns `VeryHigh`. Typing the
+person — or, on phon, pasting the payload that stands in for a scan — earns `VeryHigh`. Entering the
 pseudonym and the two keys by hand offers Very Low, Low and High and never Very High. All three
 platforms enforce this identically and show the same guidance for what each level asserts.
+
+**A contact's code is a loop, because the keys do not fit into one.** The payload is about 4.4 KB and
+a QR code holds at most 2,953 bytes, so *My QR code* shows a sequence of smaller codes, four a second,
+for as long as the screen is open. The scanner takes them in any order, starting anywhere, and says
+how many parts it has read, because a code that visibly keeps changing would otherwise look broken to
+the person holding the other phone. Nothing is accepted until every part is there and the whole
+matches the hash each part carries. A frame of another payload starts over: the other person has gone
+to a different screen, or it is a different person.
+
+Four changes a second are at most two flashes, below the three that
+[WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)
+allows. Showing the frames faster than six a second would cross that line, so a slow scan is to be
+cured with larger or fewer frames, not with speed.
+
+**By hand means pasting.** The two keys are 2,603 and 1,622 characters long, which nobody types. The
+manual form still exists for contacts who send their keys over a channel they trust.
 
 **Both ways in sit behind one entry point, scanning first.** Android's floating action button and
 iOS's toolbar button each open a menu offering *Scan QR code* and *Enter contact manually*; phon's

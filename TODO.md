@@ -39,6 +39,16 @@ place rather than growing this list into a second manual.
 - [ ] `A` `I` The passcode fallback reaches the secret: turn the face off, or fail it three times, and reconstruct still completes.
 - [ ] `A` `I` The key-change indicator appears on retrieval requests, and only on those.
 
+### Post-quantum keys
+
+Nothing on a Mac or a phone has run this yet. The relay, phon and Android pass their suites; iOS was written where no Swift toolchain exists.
+
+- [ ] `R` `A` `I` **Go live together, on an empty database.** Pushing the relay's `main` deploys it, and the relay then refuses to start on a database made by the older `1.sql`, because downs are never applied automatically. Empty the production database around that push, then create `uq_deposit_active` and `uq_consent_pending` by hand from the comment in `1.sql`, which now names the hash columns. Apps with the old keys cannot talk to the new relay, so clear every test phone and install the new builds.
+- [ ] `I` **iOS builds and passes on the Mac.** `swift test` proves that CryptoKit derives the same keys from the same seeds as BouncyCastle, opens its boxes and verifies its signatures. If CryptoKit refuses X-Wing with ChaCha20-Poly1305, the way out is its predefined AES-256-GCM suite, on all platforms at once.
+- [ ] `phon` `A` `I` **Vectors made by CryptoKit.** So far only BouncyCastle has sealed and signed the fixed vectors. Seal one share box and one label box, and sign one payload, with CryptoKit on the Mac, then check them into Android's and phon's suites, so that the other direction is proven too.
+- [ ] `A` `I` **The looping QR code on real phones**, as described under the edge cases in [docs/testing.md](docs/testing.md). On iOS, watch whether `DataScannerViewController` reports a code that changes in place at all; if it does not, scan with `AVCaptureMetadataOutput` instead.
+- [ ] `A` `I` **A rotation with a share in flight, and a 256 KiB secret**, across Android and iOS, with the new keys.
+
 ### Background refresh
 
 Written up in [docs/testing.md](docs/testing.md), which carries the `adb` and `lldb` incantations for firing a pass by hand. None of this is reachable by a unit test.
@@ -87,6 +97,10 @@ What the three `test.yml` workflows and the relay's deploy do not cover yet. Sel
 - [ ] `I` **Xcode 27 by April 2027.** From then, App Store Connect takes only builds made with the iOS 27 SDK. Manual uploads from the Mac already use Xcode 27, but `test.yml` and `codeql.yml` build with the `macos-26` image's default Xcode, and CodeQL handles Swift only up to 6.3, so the image moving to Xcode 27 may break the Swift analysis. Pin Xcode with `DEVELOPER_DIR` and move once CodeQL can follow; `CICD.md` §7 has the details.
 
 ## Chores
+
+- [ ] `R` ask Clever Cloud whether its proxy can offer the hybrid TLS key exchange X25519MLKEM768, which `api.deposplit.com` did not negotiate in a test. It would protect only metadata, since the boxes are encrypted end to end.
+- [ ] `I` recheck the export-compliance answer. `ITSAppUsesNonExemptEncryption` is `NO`; confirm in App Store Connect's current questions that this still holds for ML-DSA and X-Wing used through CryptoKit.
+- [ ] `doc` retake the *My QR Code* screenshots for the Instructions for Use and the App Store, since the screen now shows a looping code and other text.
 
 - [ ] `doc` arrows overlap in the C4 system-context and container diagrams in [docs/architecture.md](docs/architecture.md). Cosmetic, deliberately deferred. Mermaid's C4 renderer offers little layout control — `UpdateLayoutConfig` with `$c4ShapeInRow`/`$c4BoundaryInRow` is the usual lever, and converting a diagram to a styled `flowchart` gives full control at the cost of the C4 shape vocabulary.
 - [ ] `A` `I` a notification tap opens the app rather than the **Requests** tab. Deliberately deferred, and deliberately deferred on *both* platforms at once: iOS needs a `UNUserNotificationCenterDelegate`, which means an `@UIApplicationDelegateAdaptor` and therefore the UIKit `iOS/CLAUDE.md` keeps out, so doing it on Android alone would split the two in the one place they should match. Requests is a top-level tab, so the cost is one tap.

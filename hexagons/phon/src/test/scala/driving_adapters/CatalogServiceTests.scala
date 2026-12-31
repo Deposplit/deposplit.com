@@ -64,8 +64,8 @@ class CatalogServiceTests extends munit.FunSuite:
   private def makeContact(name: String): Contact = Contact(
     id = UUID.randomUUID(),
     pseudonym = name,
-    verifyKey = Array.fill(32)(0x01.toByte),
-    encKey = Array.fill(32)(0x02.toByte),
+    verifyKey = Array.fill(1952)(0x01.toByte),
+    encKey = Array.fill(1216)(0x02.toByte),
     verificationLevel = VerificationLevel.VeryHigh,
     verifiedAt = Some(Instant.now()),
     addedAt = Instant.now()

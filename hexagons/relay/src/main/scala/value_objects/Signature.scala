@@ -29,14 +29,14 @@ import java.util.Base64
 /** Base64url-decoded bytes of a signature.
   *
   * Not pinned to an exact length, because keys are variable-length by design: a future signing algorithm will not share
-  * Ed25519's 64-byte signature size, so only a generous sanity bound is enforced here.
+  * ML-DSA-65's 3,309-byte signature size, so only a generous sanity bound is enforced here.
   */
 opaque type Signature = Array[Byte]
 
 object Signature:
-  // A sanity bound only, not algorithm-exact — see the type doc above. Not sized for any specific
-  // future algorithm; revisit once one is actually chosen.
-  private val MaxLength = 128
+  // A sanity bound only, not algorithm-exact — see the type doc above. It is what still fits, base64url-encoded, into
+  // one HTTP header value at Play's limit of 8 KiB, since the transport signature travels in one.
+  private val MaxLength = 6144
   private val decoder = Base64.getUrlDecoder
   private val encoder = Base64.getUrlEncoder.withoutPadding
 

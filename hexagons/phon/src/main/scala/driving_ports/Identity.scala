@@ -56,13 +56,13 @@ trait Identity:
   def encKey(): Option[Array[Byte]]
   def sign(message: Array[Byte]): Array[Byte]
 
-  /** Verifies an Ed25519 `signature` over `message` against `publicKey` (someone else's, not this identity's own). Used
-    * to independently re-verify the `senderSignature`/`recipientSignature` that ride with a `ShareRequest` row — see
+  /** Verifies a `signature` over `message` against `publicKey` (someone else's, not this identity's own). Used to
+    * independently re-verify the `senderSignature`/`recipientSignature` that ride with a `ShareRequest` row — see
     * `PayloadCanonical`.
     */
   def verify(message: Array[Byte], signature: Array[Byte], publicKey: Array[Byte]): Boolean
 
-  /** Generates a fresh Ed25519 + X25519 keypair without touching storage. The caller (see
+  /** Generates a fresh ML-DSA-65 + X-Wing keypair without touching storage. The caller (see
     * `ShareManagement.regenerateIdentity`) is expected to push a rotation notice signed by the *current*
     * (soon-to-be-old) identity before calling `activateKeyPair`, proving continuity of key control to every contact.
     */

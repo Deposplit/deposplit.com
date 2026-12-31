@@ -34,7 +34,7 @@
 --
 -- A retrieval or removal row carries no pointer to the deposit it follows, and needs none.
 -- (secret_id, recipient_key) already identifies the share it is about. That is the pair the
--- uq_deposit_active index below enforces while a deposit is in flight, and the pair both
+-- uq_deposit_active index below enforces, by the key's hash, while a deposit is in flight, and the pair both
 -- parties match on.
 --
 -- k and n are the SSS threshold/share-count populated for deposit and inventory only (NULL for
@@ -57,7 +57,11 @@
 -- without a cast, whereas H2 converts one silently, so an enum passes every test and fails in
 -- production.
 --
--- sender_key and recipient_key are Ed25519 public keys (32 bytes).
+-- sender_key and recipient_key are ML-DSA-65 public keys (1,952 bytes). sender_key_hash and
+-- recipient_key_hash are their SHA-256, written by the relay beside them, and are what every index
+-- and every lookup uses. PostgreSQL refuses a B-tree entry over 2,704 bytes, which two such keys
+-- exceed, whereas H2 accepts one, so an index on the keys passes every test and fails in
+-- production. The same goes for the other two tables.
 -- secret_created_at is the client-supplied secret creation timestamp.
 -- requested_at is the server-side timestamp when this request was opened.
 -- responded_at is when its recipient answered it (set at creation for inventory and withdrawal).
@@ -65,7 +69,7 @@
 -- relay.retention.share-requests in application.conf. That includes a pending deposit, ciphertext
 -- and all, whose holder never counted toward redundancy (see docs/protocol.md).
 --
--- sender_signature and recipient_signature are Ed25519 signatures (64 bytes) that ride with the
+-- sender_signature and recipient_signature are ML-DSA-65 signatures (3,309 bytes) that ride with the
 -- row so any reader (not just this relay) can independently re-verify authorship — required for
 -- BYOR, since a third-party relay performs no verification of its own. sender_signature is set
 -- at INSERT and never cleared. recipient_signature is NULL while pending, set on response (it
@@ -78,34 +82,36 @@
 -- script, so whatever follows one is parsed as SQL. The two below are safe only because each
 -- falls at the end of its line, leaving the next fragment starting with a comment marker.)
 --   CREATE UNIQUE INDEX uq_deposit_active
---       ON share_requests (secret_id, recipient_key)
+--       ON share_requests (secret_id, recipient_key_hash)
 --       WHERE transaction_type = 'deposit' AND state <> 'denied';
 --   CREATE UNIQUE INDEX uq_consent_pending
---       ON share_requests (secret_id, sender_key, recipient_key, transaction_type)
+--       ON share_requests (secret_id, sender_key_hash, recipient_key_hash, transaction_type)
 --       WHERE state = 'pending';
 CREATE TABLE share_requests (
-    id                UUID                     DEFAULT gen_random_uuid() PRIMARY KEY,
-    secret_id         UUID                     NOT NULL,
-    sealed_label      BYTEA                    NOT NULL,
-    sender_key        BYTEA                    NOT NULL,
-    recipient_key     BYTEA                    NOT NULL,
-    transaction_type  TEXT                     NOT NULL,
-    state             TEXT                     NOT NULL DEFAULT 'pending',
-    ciphertext        BYTEA,
-    k                 INTEGER,
-    n                 INTEGER,
-    mime_type         TEXT,
-    secret_created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    requested_at      TIMESTAMP WITH TIME ZONE NOT NULL,
-    responded_at      TIMESTAMP WITH TIME ZONE,
-    sender_signature    BYTEA NOT NULL,
+    id                  UUID                     DEFAULT gen_random_uuid() PRIMARY KEY,
+    secret_id           UUID                     NOT NULL,
+    sealed_label        BYTEA                    NOT NULL,
+    sender_key          BYTEA                    NOT NULL,
+    sender_key_hash     BYTEA                    NOT NULL,
+    recipient_key       BYTEA                    NOT NULL,
+    recipient_key_hash  BYTEA                    NOT NULL,
+    transaction_type    TEXT                     NOT NULL,
+    state               TEXT                     NOT NULL DEFAULT 'pending',
+    ciphertext          BYTEA,
+    k                   INTEGER,
+    n                   INTEGER,
+    mime_type           TEXT,
+    secret_created_at   TIMESTAMP WITH TIME ZONE NOT NULL,
+    requested_at        TIMESTAMP WITH TIME ZONE NOT NULL,
+    responded_at        TIMESTAMP WITH TIME ZONE,
+    sender_signature    BYTEA                    NOT NULL,
     recipient_signature BYTEA,
     CHECK (transaction_type IN ('deposit', 'retrieval', 'removal', 'inventory', 'withdrawal')),
     CHECK (state IN ('pending', 'approved', 'denied'))
 );
 
-CREATE INDEX ON share_requests (sender_key);
-CREATE INDEX ON share_requests (recipient_key);
+CREATE INDEX ON share_requests (sender_key_hash);
+CREATE INDEX ON share_requests (recipient_key_hash);
 CREATE INDEX ON share_requests (secret_id);
 
 -- The signed rotate(K_old -> K_new) push: a holder's proactive "I am now K_new, previously
@@ -118,7 +124,7 @@ CREATE INDEX ON share_requests (secret_id);
 -- routing key and the key `signature` must verify against, proving continuity of key control.
 -- new_verify_key/new_enc_key are the contact's new identity. new_cipher_suite (crypto
 -- agility) is the signing + key-agreement algorithm pairing that identity uses (one value exists
--- today, ed25519+x25519-v1). No old_cipher_suite column — the recipient already has it pinned
+-- today, mldsa65+xwing-v1). No old_cipher_suite column — the recipient already has it pinned
 -- on the existing contact record being rotated away from. signature is a signature by
 -- old_verify_key's private key over (recipientKey || newVerifyKey || newEncKey ||
 -- newCipherSuite) — see hexagons/relay's PayloadCanonical.forRotation for the exact bytes.
@@ -131,17 +137,18 @@ CREATE INDEX ON share_requests (secret_id);
 -- then expires once created_at, its receipt time, is older than relay.retention.key-rotations in
 -- application.conf. That contact is then relinked in person, as after recovery.
 CREATE TABLE key_rotations (
-    id                UUID  DEFAULT gen_random_uuid() PRIMARY KEY,
-    old_verify_key    BYTEA NOT NULL,
-    recipient_key     BYTEA NOT NULL,
-    new_verify_key    BYTEA NOT NULL,
-    new_enc_key       BYTEA NOT NULL,
-    new_cipher_suite  TEXT  NOT NULL,
-    signature         BYTEA NOT NULL,
-    created_at        TIMESTAMP WITH TIME ZONE NOT NULL
+    id                 UUID                     DEFAULT gen_random_uuid() PRIMARY KEY,
+    old_verify_key     BYTEA                    NOT NULL,
+    recipient_key      BYTEA                    NOT NULL,
+    recipient_key_hash BYTEA                    NOT NULL,
+    new_verify_key     BYTEA                    NOT NULL,
+    new_enc_key        BYTEA                    NOT NULL,
+    new_cipher_suite   TEXT                     NOT NULL,
+    signature          BYTEA                    NOT NULL,
+    created_at         TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
-CREATE INDEX ON key_rotations (recipient_key);
+CREATE INDEX ON key_rotations (recipient_key_hash);
 
 -- The signed custodial-heartbeat push: a holder's proactive "still guarding {secretIds}
 -- for you" notice (or, when opted_out is true, a signed "my silence from here on is not a loss
@@ -162,21 +169,23 @@ CREATE INDEX ON key_rotations (recipient_key);
 -- custody from. created_at is this relay's receipt time of the latest push, unsigned, and used
 -- for expiry and by operators, never by the owner.
 --
--- signature is an Ed25519 signature by holder_key's private key over (ownerKey || sortedSecretIds
+-- signature is an ML-DSA-65 signature by holder_key's private key over (ownerKey || sortedSecretIds
 -- || optedOut || emittedAt) — see hexagons/relay's PayloadCanonical.forHeartbeat for the exact bytes.
 CREATE TABLE custody_heartbeats (
-    id           UUID    DEFAULT gen_random_uuid() PRIMARY KEY,
-    holder_key   BYTEA   NOT NULL,
-    owner_key    BYTEA   NOT NULL,
-    secret_ids   TEXT    NOT NULL,
-    opted_out    BOOLEAN NOT NULL DEFAULT false,
-    emitted_at   TIMESTAMP WITH TIME ZONE NOT NULL,
-    signature    BYTEA   NOT NULL,
-    created_at   TIMESTAMP WITH TIME ZONE NOT NULL,
-    UNIQUE (holder_key, owner_key)
+    id              UUID                     DEFAULT gen_random_uuid() PRIMARY KEY,
+    holder_key      BYTEA                    NOT NULL,
+    holder_key_hash BYTEA                    NOT NULL,
+    owner_key       BYTEA                    NOT NULL,
+    owner_key_hash  BYTEA                    NOT NULL,
+    secret_ids      TEXT                     NOT NULL,
+    opted_out       BOOLEAN                  NOT NULL DEFAULT false,
+    emitted_at      TIMESTAMP WITH TIME ZONE NOT NULL,
+    signature       BYTEA                    NOT NULL,
+    created_at      TIMESTAMP WITH TIME ZONE NOT NULL,
+    UNIQUE (holder_key_hash, owner_key_hash)
 );
 
-CREATE INDEX ON custody_heartbeats (owner_key);
+CREATE INDEX ON custody_heartbeats (owner_key_hash);
 
 # --- !Downs
 

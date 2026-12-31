@@ -33,10 +33,14 @@ onboarding: no server call, no e-mail, no password. The keypair *is* the identit
 
 | Name | Algorithm | Role |
 |---|---|---|
-| `verifyKey` / `signKey` | Ed25519 | Public / private halves used to verify and produce signatures |
-| `encKey` / `decKey` | X25519 | Public / private halves used to encrypt to a recipient and decrypt as one |
+| `verifyKey` / `signKey` | ML-DSA-65 (FIPS 204) | Public / private halves used to verify and produce signatures |
+| `encKey` / `decKey` | X-Wing (ML-KEM-768 with X25519) | Public / private halves used to encrypt to a recipient and decrypt as one |
 
-The names describe the *role*, not the algorithm, so a future algorithm change never leaves
+Both are post-quantum, and the public halves are large for it: a `verifyKey` is 1,952 bytes, a
+signature 3,309 and an `encKey` 1,216. The private halves stay small, because each is kept as the
+32-byte seed it was generated from. *Crypto agility* below says why these two.
+
+The names describe the *role*, not the algorithm, so an algorithm change never leaves
 a field lying about what it holds. The same four names are used whether the keys are yours
 or a contact's.
 
@@ -49,9 +53,10 @@ apart; nicknames never leave the device.
 **Android** — both private keys live in the Android Keystore, wrapped with AES-256-GCM
 under the `deposplit_master` alias, and never leave the device as raw key material.
 
-**iOS** — raw 32-byte key material in the Keychain (`kSecClassGenericPassword`, service
+**iOS** — both 32-byte seeds in the Keychain (`kSecClassGenericPassword`, service
 `com.deposplit.Deposplit`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`). The Secure
-Enclave is deliberately **not** used: it only handles P256, and Deposplit needs Curve25519.
+Enclave is **not** used. It offers ML-DSA-65 since iOS 26, but no X-Wing, so `decKey` could not
+live there, and the two halves of one identity would need two kinds of storage.
 
 **One generation of `decKey` is retained across a rotation**, under the same protection as
 the current one, and is tried only after the current key fails to open a box. A share is
@@ -115,12 +120,13 @@ simpler and more faithful to the premise.
 
 ## Transport encryption
 
-Every box is HPKE (RFC 9180) in base mode, with one suite throughout: DHKEM(X25519, HKDF-SHA256),
+Every box is HPKE (RFC 9180) in base mode, with one suite throughout: X-Wing (KEM `0x647A`),
 HKDF-SHA256 and ChaCha20-Poly1305.
 
-1. **Encapsulation** — the sender draws a fresh ephemeral X25519 key, agrees with the recipient's
-   public key and derives the box's key. The ephemeral public half travels with the box as `enc`;
-   the private half is discarded once the box is sealed.
+1. **Encapsulation** — the sender makes a fresh shared secret that only the recipient's private key
+   recovers, and derives the box's key from it. What the recipient needs for that travels with the
+   box as `enc`: an ML-KEM-768 ciphertext and an ephemeral X25519 public key. The sender keeps
+   nothing once the box is sealed.
 2. **Encryption** — ChaCha20-Poly1305 under that key and a nonce HPKE derives from it →
    ciphertext + 16-byte tag.
 
@@ -141,13 +147,13 @@ brings back exactly the coupling to the sender's rotations that base mode remove
 Wire format:
 
 ```
-suiteTag(1 byte) || enc(32 bytes) || ciphertext+tag
+suiteTag(1 byte) || enc(1120 bytes) || ciphertext+tag
 ```
 
-No native crypto libraries anywhere. BouncyCastle (`HPKE`, `Ed25519Signer`) on Android and in
-phon; CryptoKit (`HPKE.Sender`, `HPKE.Recipient`, `Curve25519`) on iOS. Both ship HPKE with exactly
-this suite, and the cross-platform box vectors — boxes sealed by each library to one fixed key —
-prove that each opens what the other seals. libsodium was the original choice and was dropped: it
+No native crypto libraries anywhere. BouncyCastle (`HPKE`, `MLDSASigner`) on Android and in
+phon; CryptoKit (`HPKE.Sender`, `HPKE.Recipient`, `MLDSA65`) on iOS. Both ship HPKE with exactly
+this suite. The cross-platform vectors are boxes and signatures made by BouncyCastle with fixed keys,
+which the iOS suite opens and verifies with CryptoKit. libsodium was the original choice and was dropped: it
 needs a native `.so` plus JNA on Android and hand-porting on iOS, for primitives both platforms
 already ship. ChaCha20-Poly1305 was chosen over XSalsa20-Poly1305 specifically because it exists
 in all three stacks.
@@ -345,29 +351,47 @@ carrying whatever it arrived with.
 
 ## Crypto agility
 
-Ed25519 and X25519 are not post-quantum safe, and a system holding long-lived secrets is
-exactly the shape exposed to harvest-now-decrypt-later. The goal is not a pluggable-cipher
-marketplace — nobody wants to choose algorithms per contact — but making a future
-**fleet-wide** algorithm change additive rather than a flag day.
+A quantum computer large enough would break every elliptic curve, and this relay is assumed
+hostile, so both halves of an identity have to withstand one:
+
+- **Boxes.** A relay can record all *n* boxes of a secret today. If it could open them in fifteen
+  years, it would have the secret without asking a single holder: the consent that protects
+  everything else would never come into play. Encryption therefore cannot wait for the machine to
+  exist.
+- **Signatures.** The relay sees every `verifyKey`. Whoever could forge a signature could push a
+  rotation, which contacts accept automatically as proof of key continuity.
+
+**X-Wing is a hybrid, ML-DSA-65 is not.** X-Wing's shared secret holds as long as *either*
+ML-KEM-768 or X25519 does, so a flaw found in the younger algorithm costs nothing by itself. That is
+worth having for boxes, because a recorded box stays exposed forever. A signature is checked when it
+arrives, so a weakness found in ML-DSA later can be answered by rotating to another algorithm, and a
+second signature on every request would buy little for its size.
+
+**What this does not cover.** The connection to the relay is ordinary TLS, whose key exchange the
+hosting provider chooses. Recorded traffic could reveal what the relay sees anyway: public keys,
+sizes and times, never the content of a box.
+
+The goal is not a pluggable-cipher marketplace — nobody wants to choose algorithms per contact —
+but making the next **fleet-wide** algorithm change additive rather than a flag day.
 
 **`CipherSuite`** is carried per contact and names the matched pair of signing and agreement
 algorithms currently in force for them. One value exists today,
-`"ed25519+x25519-v1"`. It is a wire-tagged string rather than an enum ordinal, because three
+`"mldsa65+xwing-v1"`. It is a wire-tagged string rather than an enum ordinal, because three
 independently hand-ported enums cannot be trusted to agree on ordinals. Signing and
 agreement are bundled rather than tagged separately: both keypairs are generated together
 and rotate together, so splitting them would only create invalid combinations to reject.
 
-**`TransportSuite`** is a separate, lighter, per-message tag — one byte, `2` for HPKE base mode
-with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and ChaCha20-Poly1305 — prefixed to every box. Only
+**`TransportSuite`** is a separate, lighter, per-message tag — one byte, `3` for HPKE base mode
+with X-Wing, HKDF-SHA256 and ChaCha20-Poly1305 — prefixed to every box. Only
 the construction needs an in-band tag: the key types are already known from the recipient's
 `CipherSuite` before a box can even be sealed. Because the ciphertext is already covered by
 the payload signature, the tag rides inside that signature for free — no extra column, no
-extra signed field. A device that reads a tag it does not recognise — `1` included, the
-static-static box HPKE replaced — fails with a clear typed error rather than misparsing.
+extra signed field. A device that reads a tag it does not recognise fails with a clear typed
+error rather than misparsing. That includes `1`, a static-static box, and `2`, HPKE with X25519 alone.
 
-**Key lengths are not fixed.** A future signing algorithm or KEM will not share Ed25519's
-sizes. The relay, which sees bare key bytes with no suite context at most call sites,
-sanity-checks a generous 1–128 byte range; clients, which always have the resolved
+**Key lengths are not fixed.** Another signing algorithm or KEM will not share these
+sizes. The relay, which sees bare bytes with no suite context at most call sites,
+sanity-checks a generous range, up to 4,096 bytes for a key and 6,144 for a signature; clients, which always have the resolved
 `CipherSuite` in hand, validate against its declared lengths. Rotation notices are the one
 place the relay does have a suite tag alongside a key, and there it validates properly.
 

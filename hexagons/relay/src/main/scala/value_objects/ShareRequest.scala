@@ -54,9 +54,9 @@ import java.util.UUID
   * acts on expires once its last change — `respondedAt`, else `requestedAt` — is older than the relay's retention
   * period, a pending Deposit included.
   *
-  * `senderSignature` and `recipientSignature` are Ed25519 signatures over `PayloadCanonical`'s byte constructions —
-  * independent of the transport-auth signature, they let any reader re-verify authorship, which is what makes BYOR (a
-  * passive third-party relay) safe. See `PayloadCanonical` for the exact bytes signed.
+  * `senderSignature` and `recipientSignature` are signatures over `PayloadCanonical`'s byte constructions — independent
+  * of the transport-auth signature, they let any reader re-verify authorship, which is what makes BYOR (a passive
+  * third-party relay) safe. See `PayloadCanonical` for the exact bytes signed.
   */
 case class ShareRequest(
     id: UUID,

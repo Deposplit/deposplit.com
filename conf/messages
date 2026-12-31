@@ -219,7 +219,7 @@ phon.repair.redeposit = Split it again
 phon.repair.redepositHelp = Pick a fresh set of holders. Destroying the old distribution stays a separate step, on the previous screen.
 
 phon.qr.payload = Contact details
-phon.qr.help = Another phony phone pastes this. A real handset can scan the code below instead.
+phon.qr.help = Another phony phone pastes this. A real handset can scan the code below instead. It keeps changing, because the keys do not fit into one code.
 
 phon.settings.relay = Default relay
 phon.settings.relayHelp = Where this phone deposits and collects, unless a contact carries a relay of their own.

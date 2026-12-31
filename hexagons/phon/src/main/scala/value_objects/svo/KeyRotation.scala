@@ -37,7 +37,7 @@ import java.util.UUID
   * `oldCipherSuite` field — the recipient already has it pinned on the existing contact record being rotated away from.
   *
   * Keys are raw `Array[Byte]`, matching this hexagon's existing convention (`Contact`, `ShareRequest`) rather than the
-  * relay's dedicated `PublicKey`/`X25519Key` opaque types — those exist for server-side verification-path safety, which
+  * relay's dedicated `PublicKey`/`EncKey` opaque types — those exist for server-side verification-path safety, which
   * doesn't apply to this client-side mirror.
   */
 case class KeyRotation(

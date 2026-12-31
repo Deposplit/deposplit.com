@@ -34,8 +34,12 @@ class CipherSuiteTests extends munit.FunSuite:
     assertEquals(CipherSuite.fromWire("made-up-suite"), None)
   }
 
-  test("current is the ed25519+x25519-v1 suite with 32-byte keys") {
-    assertEquals(CipherSuite.current.wireValue, "ed25519+x25519-v1")
-    assertEquals(CipherSuite.current.verifyKeyLength, 32)
-    assertEquals(CipherSuite.current.encKeyLength, 32)
+  test("fromWire does not know the retired Curve25519 suite") {
+    assertEquals(CipherSuite.fromWire("ed25519+x25519-v1"), None)
+  }
+
+  test("current is the mldsa65+xwing-v1 suite with the key lengths of ML-DSA-65 and X-Wing") {
+    assertEquals(CipherSuite.current.wireValue, "mldsa65+xwing-v1")
+    assertEquals(CipherSuite.current.verifyKeyLength, 1952)
+    assertEquals(CipherSuite.current.encKeyLength, 1216)
   }

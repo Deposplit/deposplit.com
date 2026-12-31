@@ -25,8 +25,8 @@
 package driving_adapters
 
 /** Every box is HPKE base mode under the current `TransportSuite`: a fresh ephemeral key per box, discarded once it is
-  * sealed, so only the recipient can open it — not even the device that sealed it. Wire format: suiteTag(1) || enc(32)
-  * || ciphertext+tag(16). The box proves nothing about who sealed it; the Ed25519 signature covering it does, and is
+  * sealed, so only the recipient can open it — not even the device that sealed it. Wire format: suiteTag(1) || enc(1120)
+  * || ciphertext+tag(16). The box proves nothing about who sealed it; the signature covering it does, and is
   * checked before every open.
   */
 trait ShareEncryption:

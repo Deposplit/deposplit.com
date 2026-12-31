@@ -964,7 +964,7 @@ class ShareService @Inject() (
         val plaintext = shareRepository
           .getPlaintextShare(request.secretId)
           .getOrElse(throw IllegalStateException(s"Share for secret ${request.secretId} not in local storage"))
-        // Re-encrypt to the requester's *current* X25519 key — looked up live, not pinned at
+        // Re-encrypt to the requester's *current* encryption key — looked up live, not pinned at
         // deposit time. This is what lets reconstruction survive a sender key rotation/recovery
         // — the core reason the holder decrypts at pickup.
         val requesterContact = contactRepository

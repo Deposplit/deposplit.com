@@ -24,34 +24,54 @@
 
 package value_objects
 
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 
+import java.security.MessageDigest
 import java.time.Instant
-import java.util.Base64
+import java.util.HexFormat
 import java.util.UUID
 
 /** Cross-platform interop vector for `PayloadCanonical.forOpen`'s byte construction — mirrors the existing hand-derived
-  * SSS test vectors (`ShamirTest.kt` / `ShamirSecretSharingTests.swift`). Ed25519 sign/verify interop across
-  * BouncyCastle/CryptoKit is already proven via the transport-auth signature; what this vector actually exercises is
-  * the *canonical byte construction* itself — a field-order or encoding slip on any one platform would silently produce
-  * a different signature than the other three even though each platform's own sign/verify round-trips fine internally.
+  * SSS test vectors (`ShamirTest.kt` / `ShamirSecretSharingTests.swift`). ML-DSA-65 sign/verify interop across
+  * BouncyCastle/CryptoKit is proven by iOS verifying these very signatures; what this vector actually exercises is the
+  * *canonical byte construction* itself — a field-order or encoding slip on any one platform would silently produce a
+  * different signature than the other three even though each platform's own sign/verify round-trips fine internally.
   *
   * Identical fixed inputs, keypair, and expected outputs are checked into
   * `hexagons/phon/src/test/scala/value_objects/svo/PayloadCanonicalVectorTests.scala`,
   * `Android/hexagon/src/test/kotlin/com/deposplit/value_objects/PayloadCanonicalVectorTest.kt` and
-  * `iOS/hexagon/Tests/PayloadCanonicalVectorTests.swift`. All four must produce byte-identical canonical bytes and the
-  * same signature for the same 32-byte private key seed.
+  * `iOS/hexagon/Tests/PayloadCanonicalVectorTests.swift`. All four must produce byte-identical canonical bytes, and the
+  * three on BouncyCastle the same signature for the same 32-byte private key seed.
+  *
+  * A public key is 1,952 bytes and a signature 3,309, so both are pinned by their SHA-256 here, and iOS alone carries
+  * the signatures in full. They are signed in ML-DSA's deterministic mode, which only these vectors use: the apps sign
+  * hedged. The keys inside the signed payloads are 32-byte fillers, because the construction does not depend on a key's
+  * length and the expected strings stay readable.
   */
 class PayloadCanonicalVectorTests extends munit.FunSuite:
 
-  private val b64url = Base64.getUrlEncoder.withoutPadding
-
   // Private key seed: bytes 0x00..0x1f. Not a real identity — a fixed, reproducible fixture.
   private val privateKeySeed: Array[Byte] = (0 until 32).map(_.toByte).toArray
-  private val expectedPublicKeyBase64Url = "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
-  private val expectedSignatureBase64Url =
-    "9E9otlaDVTPp1kcFbjfffN9ycBws7kuU1LaIMmBZQQ8ydtiLIJB8y_zptry8J1M9CN2OdoRiJazdY_nKFiJuBQ"
+  private val expectedPublicKeySha256 = "d666806e11cee19a7c989f7445f90dd419cf4d2d51db8c0fdb4c0f0a542238c9"
+  private val expectedSignatureSha256 = "c7cfbe39702d52857e69c6536b494e682ffdd92d36aa05d1a2d48d2f15926961"
+
+  private val privateKey = MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, privateKeySeed)
+  private val publicKeyBytes: Array[Byte] = privateKey.getPublicKeyParameters.getEncoded
+
+  private def sha256(bytes: Array[Byte]): String =
+    HexFormat.of.formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+  private def sign(canon: Array[Byte]): Array[Byte] =
+    val signer = MLDSASigner()
+    signer.init(true, privateKey)
+    signer.update(canon, 0, canon.length)
+    signer.generateSignature()
+
+  private def verifies(canon: Array[Byte]): Boolean =
+    val pk = PublicKey.fromBytes(publicKeyBytes).getOrElse(fail("bad fixture key"))
+    pk.verify(canon, Signature.fromBytes(sign(canon)).getOrElse(fail("bad fixture signature")))
 
   private val secretId = SecretId(UUID.fromString("11111111-1111-1111-1111-111111111111"))
   private val recipientKey = PublicKey.fromBytes(Array.fill(32)(0x02.toByte)).getOrElse(fail("bad fixture key"))
@@ -94,15 +114,8 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
       n,
       mimeType
     )
-    val privKey = Ed25519PrivateKeyParameters(privateKeySeed, 0)
-    val pubKey = privKey.generatePublicKey()
-    assertEquals(b64url.encodeToString(pubKey.getEncoded), expectedPublicKeyBase64Url)
-
-    val signer = Ed25519Signer()
-    signer.init(true, privKey)
-    signer.update(canon, 0, canon.length)
-    val sig = signer.generateSignature()
-    assertEquals(b64url.encodeToString(sig), expectedSignatureBase64Url)
+    assertEquals(sha256(publicKeyBytes), expectedPublicKeySha256)
+    assertEquals(sha256(sign(canon)), expectedSignatureSha256)
   }
 
   test("the fixed signature verifies against the fixed public key via PublicKey.verify") {
@@ -117,9 +130,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
       n,
       mimeType
     )
-    val pk = PublicKey.fromBase64Url(expectedPublicKeyBase64Url).getOrElse(fail("bad fixture key"))
-    val sig = Signature.fromBase64Url(expectedSignatureBase64Url).getOrElse(fail("bad fixture signature"))
-    assert(pk.verify(canon, sig))
+    assert(verifies(canon))
   }
 
   // ---------------------------------------------------------------------------
@@ -128,8 +139,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   // exists only in the wire value being signed.
   // ---------------------------------------------------------------------------
 
-  private val expectedWithdrawalSignatureBase64Url =
-    "1WwboKOifAfmm5c851r1hX3CGjjPWidRM5yox7K5MgGx1_XKgMV23TXDBTJIud4Ob2fMLziTrqih3hsEMDyKAQ"
+  private val expectedWithdrawalSignatureSha256 = "4f4e0726b30bf2783acf71bbc299f3faf2e28de470806acebe1070ac77e778f0"
 
   private def withdrawalCanon: Array[Byte] =
     PayloadCanonical.forOpen(
@@ -148,19 +158,11 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   }
 
   test("signing the withdrawal canonical bytes with the fixed seed reproduces the fixed signature") {
-    val canon = withdrawalCanon
-    val privKey = Ed25519PrivateKeyParameters(privateKeySeed, 0)
-    val signer = Ed25519Signer()
-    signer.init(true, privKey)
-    signer.update(canon, 0, canon.length)
-    val sig = signer.generateSignature()
-    assertEquals(b64url.encodeToString(sig), expectedWithdrawalSignatureBase64Url)
+    assertEquals(sha256(sign(withdrawalCanon)), expectedWithdrawalSignatureSha256)
   }
 
   test("the fixed withdrawal signature verifies against the fixed public key via PublicKey.verify") {
-    val pk = PublicKey.fromBase64Url(expectedPublicKeyBase64Url).getOrElse(fail("bad fixture key"))
-    val sig = Signature.fromBase64Url(expectedWithdrawalSignatureBase64Url).getOrElse(fail("bad fixture signature"))
-    assert(pk.verify(withdrawalCanon, sig))
+    assert(verifies(withdrawalCanon))
   }
 
   // ---------------------------------------------------------------------------
@@ -171,34 +173,26 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
 
   private val rotationRecipientKey = PublicKey.fromBytes(Array.fill(32)(0x03.toByte)).getOrElse(fail("bad fixture key"))
   private val newVerifyKey = PublicKey.fromBytes(Array.fill(32)(0x04.toByte)).getOrElse(fail("bad fixture key"))
-  private val newEncKey = X25519Key.fromBytes(Array.fill(32)(0x05.toByte)).getOrElse(fail("bad fixture key"))
+  private val newEncKey = EncKey.fromBytes(Array.fill(32)(0x05.toByte)).getOrElse(fail("bad fixture key"))
   // Appended as a 4th line; the fields above are byte-identical to the original vector.
   private val newCipherSuite = CipherSuite.current
-  private val expectedRotationSignatureBase64Url =
-    "EH45bL4chGQALZ6J9IDhfUAtPNovGHmqlJvF6HBKa8sqkF3SU1NhMGWmSTGM87isxdHIxoQCHFITplmzN1zeDg"
+  private val expectedRotationSignatureSha256 = "5f1aa7a41a1708003d7a8f0f04c86930c609b1a9853b087c3795b50940a246c8"
 
   test("forRotation produces the fixed canonical bytes") {
     val canon = PayloadCanonical.forRotation(rotationRecipientKey, newVerifyKey, newEncKey, newCipherSuite)
     val expected =
-      "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\nBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ\nBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\ned25519+x25519-v1"
+      "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\nBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ\nBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\nmldsa65+xwing-v1"
     assertEquals(new String(canon, "UTF-8"), expected)
   }
 
   test("signing the rotation canonical bytes with the fixed seed reproduces the fixed signature") {
     val canon = PayloadCanonical.forRotation(rotationRecipientKey, newVerifyKey, newEncKey, newCipherSuite)
-    val privKey = Ed25519PrivateKeyParameters(privateKeySeed, 0)
-    val signer = Ed25519Signer()
-    signer.init(true, privKey)
-    signer.update(canon, 0, canon.length)
-    val sig = signer.generateSignature()
-    assertEquals(b64url.encodeToString(sig), expectedRotationSignatureBase64Url)
+    assertEquals(sha256(sign(canon)), expectedRotationSignatureSha256)
   }
 
   test("the fixed rotation signature verifies against the fixed public key via PublicKey.verify") {
     val canon = PayloadCanonical.forRotation(rotationRecipientKey, newVerifyKey, newEncKey, newCipherSuite)
-    val pk = PublicKey.fromBase64Url(expectedPublicKeyBase64Url).getOrElse(fail("bad fixture key"))
-    val sig = Signature.fromBase64Url(expectedRotationSignatureBase64Url).getOrElse(fail("bad fixture signature"))
-    assert(pk.verify(canon, sig))
+    assert(verifies(canon))
   }
 
   // ---------------------------------------------------------------------------
@@ -219,8 +213,7 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   // Appended as a 4th line, with milliseconds that are not zero, so a platform that drops them
   // on the way through cannot pass by accident.
   private val heartbeatEmittedAt = Instant.parse("2026-01-02T03:04:05.678Z")
-  private val expectedHeartbeatSignatureBase64Url =
-    "KP2laDBXpS-Bp_3MzghlBsGjKKxWetsdDnzgbygTNu-A7-g9Dl4vvrsy3hnuOccsGHMTdxJtbGWKwDWuJweXBw"
+  private val expectedHeartbeatSignatureSha256 = "3207ff73f5c23df3ef392bc89c2dbdf1c1b6422015072fb18ac7d7bda23334d3"
 
   test("forHeartbeat produces the fixed canonical bytes, sorted regardless of input order") {
     val canon =
@@ -233,20 +226,13 @@ class PayloadCanonicalVectorTests extends munit.FunSuite:
   test("signing the heartbeat canonical bytes with the fixed seed reproduces the fixed signature") {
     val canon =
       PayloadCanonical.forHeartbeat(heartbeatOwnerKey, heartbeatSecretIds, optedOut = false, heartbeatEmittedAt)
-    val privKey = Ed25519PrivateKeyParameters(privateKeySeed, 0)
-    val signer = Ed25519Signer()
-    signer.init(true, privKey)
-    signer.update(canon, 0, canon.length)
-    val sig = signer.generateSignature()
-    assertEquals(b64url.encodeToString(sig), expectedHeartbeatSignatureBase64Url)
+    assertEquals(sha256(sign(canon)), expectedHeartbeatSignatureSha256)
   }
 
   test("the fixed heartbeat signature verifies against the fixed public key via PublicKey.verify") {
     val canon =
       PayloadCanonical.forHeartbeat(heartbeatOwnerKey, heartbeatSecretIds, optedOut = false, heartbeatEmittedAt)
-    val pk = PublicKey.fromBase64Url(expectedPublicKeyBase64Url).getOrElse(fail("bad fixture key"))
-    val sig = Signature.fromBase64Url(expectedHeartbeatSignatureBase64Url).getOrElse(fail("bad fixture signature"))
-    assert(pk.verify(canon, sig))
+    assert(verifies(canon))
   }
 
   // ── Wire timestamps ────────────────────────────────────────────────────────
