@@ -51,6 +51,14 @@ H2 does not, so an index or a `UNIQUE` on ML-DSA-65 keys passes every test and f
 **Pre-launch means no migrations.** Edit `conf/evolutions/default/1.sql` **in place**; do
 not add `2.sql`. Test relays and devices are reset to a clean slate instead.
 
+**A push to `main` is a deployment.** Once its tests pass, the relay goes into production, even if
+only a document changed; `[skip ci]` in the commit message prevents that. Stop after staging, and
+commit or push only when asked to for the change at hand.
+
+**Production is not a test relay.** Both apps use `https://api.deposplit.com` until they are told
+otherwise, so point a test device at a local relay before it does anything else. Send production
+nothing without asking first.
+
 **H2 runs the dev and test databases, so the evolutions script must stay portable:**
 - `TIMESTAMP WITH TIME ZONE`, not `TIMESTAMPTZ`
 - `DEFAULT <expr>` comes *before* `PRIMARY KEY` in a column definition

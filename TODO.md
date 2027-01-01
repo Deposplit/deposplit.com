@@ -41,13 +41,17 @@ place rather than growing this list into a second manual.
 
 ### Post-quantum keys
 
-Nothing on a Mac or a phone has run this yet. The relay, phon and Android pass their suites; iOS was written where no Swift toolchain exists.
+No real phone has run this yet. All four suites pass, and iOS opens boxes and verifies signatures that BouncyCastle made. The new keys are on `main` in all three repositories, and the production relay runs them. An app built before 1 January 2027 still has the old keys, which no current relay accepts.
 
-- [ ] `R` `A` `I` **Go live together, on an empty database.** Pushing the relay's `main` deploys it, and the relay then refuses to start on a database made by the older `1.sql`, because downs are never applied automatically. Empty the production database around that push, then create `uq_deposit_active` and `uq_consent_pending` by hand from the comment in `1.sql`, which now names the hash columns. Apps with the old keys cannot talk to the new relay, so clear every test phone and install the new builds.
-- [ ] `I` **iOS builds and passes on the Mac.** `swift test` proves that CryptoKit derives the same keys from the same seeds as BouncyCastle, opens its boxes and verifies its signatures. If CryptoKit refuses X-Wing with ChaCha20-Poly1305, the way out is its predefined AES-256-GCM suite, on all platforms at once.
-- [ ] `phon` `A` `I` **Vectors made by CryptoKit.** So far only BouncyCastle has sealed and signed the fixed vectors. Seal one share box and one label box, and sign one payload, with CryptoKit on the Mac, then check them into Android's and phon's suites, so that the other direction is proven too.
-- [ ] `A` `I` **The looping QR code on real phones**, as described under the edge cases in [docs/testing.md](docs/testing.md). On iOS, watch whether `DataScannerViewController` reports a code that changes in place at all; if it does not, scan with `AVCaptureMetadataOutput` instead.
-- [ ] `A` `I` **A rotation with a share in flight, and a 256 KiB secret**, across Android and iOS, with the new keys.
+In this order, because each needs the one before:
+
+- [ ] `A` `I` **Move the test phones to the new keys.** Clear every test phone, install a build from the current `main`, and point it at a local relay as [docs/testing.md](docs/testing.md) describes. A computer that last ran the relay with the old keys needs its `.devDBs/` deleted first.
+- [ ] `A` `I` **The looping QR code on real phones**, as described under the edge cases in [docs/testing.md](docs/testing.md). Begin with an iPhone scanning, because that is the one part that may not work at all: nobody has seen yet whether `DataScannerViewController` reports a code that changes in place. phon's code on the Mac's screen is enough to find out.
+- [ ] `A` `I` **Flow 6, a rotation with a share in flight, and a 256 KiB secret**, across Android and iOS. Flow 6 is the first time BouncyCastle opens a box that CryptoKit sealed.
+
+And independent of the phones:
+
+- [ ] `R` `phon` `A` `I` **Vectors made by CryptoKit.** So far only BouncyCastle has sealed and signed the fixed vectors. On the Mac, seal the same share and the same label to the same fixed recipient key, and sign the same `forOpen` payload with the same seed; `IdentityServiceVerifyTests.swift` and `PayloadCanonicalVectorTests.swift` have all of these. Then check the two boxes into Android's `IdentityServiceVerifyTest` and phon's `IdentityServiceVerifyTests`, and the signature into the `PayloadCanonicalVectorTest(s)` of Android, phon and the relay, so that the other direction is proven too.
 
 ### Background refresh
 
@@ -100,6 +104,7 @@ What the three `test.yml` workflows and the relay's deploy do not cover yet. Sel
 
 - [ ] `R` ask Clever Cloud whether its proxy can offer the hybrid TLS key exchange X25519MLKEM768, which `api.deposplit.com` did not negotiate in a test. It would protect only metadata, since the boxes are encrypted end to end.
 - [ ] `I` recheck the export-compliance answer. `ITSAppUsesNonExemptEncryption` is `NO`; confirm in App Store Connect's current questions that this still holds for ML-DSA and X-Wing used through CryptoKit.
+- [ ] `phon` in German, the labels *Verifizierungsschlüssel* and *Verschlüsselungsschlüssel* run into the keys beside them on *My contact details*. They are single words wider than their column in `app/views/Phon/qrCode.scala.html`.
 - [ ] `doc` retake the *My QR Code* screenshots for the Instructions for Use and the App Store, since the screen now shows a looping code and other text.
 
 - [ ] `doc` arrows overlap in the C4 system-context and container diagrams in [docs/architecture.md](docs/architecture.md). Cosmetic, deliberately deferred. Mermaid's C4 renderer offers little layout control — `UpdateLayoutConfig` with `$c4ShapeInRow`/`$c4BoundaryInRow` is the usual lever, and converting a diagram to a styled `flowchart` gives full control at the cost of the C4 shape vocabulary.

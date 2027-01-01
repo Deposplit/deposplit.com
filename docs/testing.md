@@ -334,8 +334,9 @@ now refuses every request, and the same places say so instead: *Relay … answer
 
 ## Flow 6 — Cross-platform
 
-Run Alice on iOS and Bob on Android at the same time, against one relay. Alice deposits for
-Bob; Bob sees it in Keeping safe; Bob opens a retrieval; Alice reconstructs. Then let one of
+Run Alice on iOS and Bob on Android at the same time, against one relay, with a phony phone as
+Carol, because a secret needs two holders. Alice deposits for Bob and Carol; Bob sees his share in
+Keeping safe; Alice requests a retrieval; Bob and Carol approve; Alice reconstructs. Then let one of
 Bob's heartbeats reach Alice, and swap the platforms for another: each must refresh the holder's
 freshness, which proves a signed `emittedAt` survives the wire in both directions.
 
@@ -347,8 +348,8 @@ empty, because she deletes a heartbeat as soon as she has read it.
 
 This is the highest-value flow in this document, because it is the only test that proves
 CryptoKit and BouncyCastle interoperate on a live wire. The vector tests prove that the
-canonical byte constructions agree and that each library opens the HPKE boxes the other
-seals; this proves the whole stack does.
+canonical byte constructions agree and that CryptoKit opens the HPKE boxes BouncyCastle seals.
+This proves the opposite direction, and that the whole stack agrees.
 
 ## Flow 7 — Bring Your Own Relay
 
@@ -400,8 +401,19 @@ iOS. On Android: **Settings → General management → Language**.
 - **The looping QR code.** Scan in both directions between Android and iOS, and scan phon's from
   each. The count of parts read must rise to the total and the contact open by itself. Then leave
   *My QR Code* and return to it in the middle of a scan, and point the camera at some other QR code
-  halfway: the first must not matter, the second must be ignored. If a scan takes more than a few
-  seconds, tune the frame size, on all three platforms at once.
+  halfway: the first must not matter, the second must be ignored.
+
+  *If the count stops at 1 on an iPhone*, `DataScannerViewController` does not report a code that
+  changes in place. Replace the inside of `DataScannerRepresentable`, in `QrScanView.swift`, with an
+  `AVCaptureSession` and an `AVCaptureMetadataOutput`. Adding and relinking a contact both use it, and
+  both only need the strings it hands to `onScan`. Then correct what `iOS/CLAUDE.md` says about the scanner.
+
+  *If a scan works but takes more than a few seconds*, tune the frame size. 500 characters a frame
+  make about 9 codes; about 820 make 6, and about 1,240 make 4, each denser and harder to read from a
+  distance. The size is a constant in Android's `QrFrames.kt`, iOS's `QrFrames.swift` and phon's
+  `QrFrames.scala`. Change all three at once, along with the frame count and digest that their tests
+  share. Showing each code for less time is the other way, but never for less than 167 ms, because
+  faster changes could flash more than the three times a second WCAG allows.
 - **Authentication availability, not API level.** Every phone Deposplit installs on takes the
   device passcode as well as the face or finger — Android because `minSdk` is 35 and the
   combined `BIOMETRIC_STRONG | DEVICE_CREDENTIAL` authenticator is only missing below API 30,
