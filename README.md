@@ -90,8 +90,8 @@ document store.
 ```bash
 sbt run                                     # dev server, auto-reloads on change
 sbt run -Dconfig.file=conf/localhost.conf   # dev server against the local H2 database
-sbt test                                    # all tests (512)
-sbt relay/test                              # the relay hexagon only (126)
+sbt test                                    # all tests (515)
+sbt relay/test                              # the relay hexagon only (127)
 sbt compile
 sbt dist                                    # production distribution zip
 ```
@@ -99,7 +99,7 @@ sbt dist                                    # production distribution zip
 Tests need no external services: `conf/test.conf` runs against in-memory H2.
 
 For the apps, see each repository's own README. In short: `./gradlew test` in `Android/`
-(224 in `:hexagon`, 33 in `:app`) and `swift test` in `iOS/hexagon/` (235).
+(226 in `:hexagon`, 33 in `:app`) and `swift test` in `iOS/hexagon/` (235).
 
 ## Continuous integration
 
@@ -121,6 +121,10 @@ the workflows, because the default setup could not build either app; their READM
 
 ## Licence
 
-MIT. Copyright © 2026 [Squeng AG](https://www.squeng.com).
+MIT. Copyright © 2026-2027 [Squeng AG](https://www.squeng.com).
+
+[Shamir's Secret Sharing](hexagons/phon/src/main/scala/shamir/SecretSharing.scala) is ported from
+[privy-io/shamir-secret-sharing](https://github.com/privy-io/shamir-secret-sharing), Copyright 2023
+Horkos, Inc., which is licensed under [Apache-2.0](LICENSES/Apache-2.0.txt).
 
 [IBM Plex](https://github.com/IBM/plex?tab=OFL-1.1-1-ov-file) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk?tab=OFL-1.1-1-ov-file) in [`public/fonts/`](https://github.com/Deposplit/deposplit.com/tree/main/public/fonts), however, are OFL-licensed.

@@ -348,8 +348,8 @@ empty, because she deletes a heartbeat as soon as she has read it.
 
 This is the highest-value flow in this document, because it is the only test that proves
 CryptoKit and BouncyCastle interoperate on a live wire. The vector tests prove that the
-canonical byte constructions agree and that CryptoKit opens the HPKE boxes BouncyCastle seals.
-This proves the opposite direction, and that the whole stack agrees.
+canonical byte constructions agree and that each library opens the HPKE boxes and verifies the
+signatures the other made. This proves that the whole stack agrees.
 
 ## Flow 7 — Bring Your Own Relay
 

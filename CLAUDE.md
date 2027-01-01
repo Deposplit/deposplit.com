@@ -103,7 +103,7 @@ phon is still normal and needs no justification; skipping domain logic does.
 ```bash
 sbt run                                     # dev server, auto-reloads
 sbt run -Dconfig.file=conf/localhost.conf   # dev server against local H2 (needed for phon)
-sbt test                                    # all tests (512: relay 126, phon 218, root 168)
+sbt test                                    # all tests (515: relay 127, phon 220, root 168)
 sbt relay/test                              # relay hexagon only
 sbt compile
 sbt dist
@@ -116,7 +116,7 @@ The sibling repositories, for reference:
 
 ```bash
 # from Android/
-./gradlew test                    # JVM unit tests, no device needed (224 :hexagon, 33 :app)
+./gradlew test                    # JVM unit tests, no device needed (226 :hexagon, 33 :app)
 ./gradlew :app:lintDebug          # the four gated lint checks
 ./gradlew :hexagon:test           # hexagon only
 ./gradlew assembleDebug
@@ -161,6 +161,11 @@ locales must be kept in sync.
   a reformat into a behavioural commit, which buries the change.
 - Line endings are CRLF on Windows; `core.autocrlf` handles the conversion, so do not
   hand-convert files.
+- Every source file we create or change carries the MIT licence header, worded as in
+  `app/views/main.scala.html`, with the line `Copyright (c) 2026-2027 Squeng AG`. Add the header
+  where it is missing, and move an older line's end year to the current one. Do it to the files
+  being changed anyway, not as a sweep. Build scripts, configuration and files that come from
+  elsewhere, such as htmx and Bootstrap, go without.
 - Do not reference work items by number in code comments or documentation. Say what the
   code does and why, so the comment survives the tracker.
 - German addresses the reader formally, with *Sie*, everywhere it addresses them at all —

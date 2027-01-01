@@ -1,7 +1,7 @@
 /*
  * The MIT License
  *
- * Copyright (c) 2026 Squeng AG
+ * Copyright (c) 2026-2027 Squeng AG
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -20,6 +20,29 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
+ */
+
+/*
+ * Splitting and combining are ported to Scala, with changes, from
+ * https://github.com/privy-io/shamir-secret-sharing (TypeScript), which comes
+ * with this notice:
+ *
+ * Copyright 2023 Horkos, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * This repository has a copy in LICENSES/Apache-2.0.txt. Reconstruction with an
+ * integrity check, combineWithIntegrity, is not part of the original.
  */
 
 package shamir

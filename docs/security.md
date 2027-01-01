@@ -78,8 +78,8 @@ lookup tables HashiCorp Vault uses. A share is `[n bytes of y-values] || [1 byte
 x-coordinate]`; reconstruction is Lagrange interpolation at x = 0.
 
 The Kotlin, Swift and Scala implementations are hand-ports of
-[privy-io/shamir-secret-sharing](https://github.com/privy-io/shamir-secret-sharing) (MIT,
-TypeScript), not third-party dependencies. The whole algorithm is five functions and two
+[privy-io/shamir-secret-sharing](https://github.com/privy-io/shamir-secret-sharing) (Apache-2.0,
+TypeScript), not third-party dependencies, and each file carries its notice. The whole algorithm is five functions and two
 tables; taking a heavyweight dependency for that, or trusting a single-contributor port of
 a security primitive, both looked worse than porting ~250 well-understood lines and testing
 them against shared vectors.
@@ -152,8 +152,9 @@ suiteTag(1 byte) || enc(1120 bytes) || ciphertext+tag
 
 No native crypto libraries anywhere. BouncyCastle (`HPKE`, `MLDSASigner`) on Android and in
 phon; CryptoKit (`HPKE.Sender`, `HPKE.Recipient`, `MLDSA65`) on iOS. Both ship HPKE with exactly
-this suite. The cross-platform vectors are boxes and signatures made by BouncyCastle with fixed keys,
-which the iOS suite opens and verifies with CryptoKit. libsodium was the original choice and was dropped: it
+this suite. The cross-platform vectors are boxes and signatures made with fixed keys, in both
+directions: the iOS suite opens and verifies BouncyCastle's with CryptoKit, and the suites on
+BouncyCastle open and verify CryptoKit's. libsodium was the original choice and was dropped: it
 needs a native `.so` plus JNA on Android and hand-porting on iOS, for primitives both platforms
 already ship. ChaCha20-Poly1305 was chosen over XSalsa20-Poly1305 specifically because it exists
 in all three stacks.
